@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "akshad.wordle",
+  "name": "Wordle",
+  "version": "1.0.0",
+  "author": "akshad",
+  "description": "Daily NYT Wordle in the bar: click the green W to play",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Wordle.qml"
+  },
+  "barWidget": {
+    "displayName": "Wordle",
+    "description": "Daily NYT Wordle: a playable popup with the official answer, fetched once per day",
+    "category": "Games",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

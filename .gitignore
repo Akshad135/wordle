@@ -1,0 +1,9 @@
+# Logs & runtime state
+*.log
+.DS_Store
+node_modules/
+dist/
+
+# Omarchy local state
+*.state.json
+*~
