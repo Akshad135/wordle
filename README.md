@@ -15,26 +15,18 @@ A native [Omarchy](https://omarchy.org/) status bar and popup plugin for playing
 - **Offline Support:** Includes a bundled 2,309-word official dictionary for offline gameplay.
 - **IPC Support:** Toggle or summon the game via `omarchy-shell akshad135.wordle toggle`.
 
+---
+
 ## Installation
 
-Install and enable the plugin with a single command:
+Install and enable the plugin:
 
 ```bash
 omarchy plugin add https://github.com/Akshad135/wordle.git --enable
-```
-
-Alternatively, to install manually:
-
-```bash
-git clone https://github.com/Akshad135/wordle.git ~/.config/omarchy/plugins/akshad135.wordle
-omarchy plugin enable akshad135.wordle --section right
-```
-
-Restart the shell to load the widget:
-
-```bash
 omarchy restart shell
 ```
+
+---
 
 ## How to Play
 
@@ -47,11 +39,34 @@ omarchy restart shell
   - `Backspace`: Delete letter
   - `Escape`: Close popup
 
+---
+
+## Uninstallation
+
+To disable or remove the plugin:
+
+```bash
+omarchy plugin disable akshad135.wordle
+omarchy plugin remove akshad135.wordle
+```
+
+---
+
+## Dependencies & Requirements
+
+- `omarchy` / `quickshell` (status bar framework)
+- `curl` (fetching daily NYT puzzle solutions)
+
+---
+
 ## Security & Architecture
 
 - **Network:** HTTPS only (`https://www.nytimes.com/svc/wordle/v2/`), timeout-bounded, zero telemetry.
-- **Execution:** Structured argument arrays without shell interpolation or privilege elevation.
+- **Execution:** Structured argument arrays without shell interpolation.
+- **Privilege Boundary:** Runs entirely as an unprivileged user process without elevated permissions or background daemons.
 - **State Storage:** Strictly stored within `~/.local/state/omarchy/wordle-state.json`.
+
+---
 
 ## Testing
 
@@ -60,6 +75,8 @@ Run the test suite:
 ```bash
 node test/logic.test.mjs
 ```
+
+---
 
 ## License
 
