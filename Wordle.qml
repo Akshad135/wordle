@@ -198,7 +198,7 @@ Panel {
     root.message = ""
 
     if (fetchProc.running) fetchProc.running = false
-    fetchProc.command = ["curl", "-fsS", "--max-time", "12", Data.apiUrl(key)]
+    fetchProc.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "12", Data.apiUrl(key)]
     fetchProc.running = true
   }
 
@@ -237,7 +237,7 @@ Panel {
     }
     if (fetchProc.running) return
     if (root.dayKey !== key) root.startNewGame()
-    fetchProc.command = ["curl", "-fsS", "--max-time", "12", Data.apiUrl(key)]
+    fetchProc.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "12", Data.apiUrl(key)]
     fetchProc.running = true
   }
 
