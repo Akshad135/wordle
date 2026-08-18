@@ -2,7 +2,7 @@
 
 A beautiful, native [Omarchy](https://omarchy.org/) status bar and popup plugin for playing **Wordle** directly from your desktop.
 
-![Wordle Preview](https://raw.githubusercontent.com/Akshad135/omarchy-wordle/main/preview.png)
+![Wordle Preview](https://raw.githubusercontent.com/Akshad135/wordle/main/preview.png)
 
 ---
 
@@ -24,7 +24,7 @@ A beautiful, native [Omarchy](https://omarchy.org/) status bar and popup plugin 
 Clone the repository into your Omarchy plugins directory:
 
 ```bash
-git clone https://github.com/Akshad135/omarchy-wordle.git ~/.config/omarchy/plugins/akshad.wordle
+git clone https://github.com/Akshad135/wordle.git ~/.config/omarchy/plugins/akshad.wordle
 ```
 
 Then add `akshad.wordle` to your status bar in `~/.config/omarchy/shell.json`:
