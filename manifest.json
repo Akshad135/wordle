@@ -1,10 +1,11 @@
 {
   "schemaVersion": 1,
-  "id": "akshad.wordle",
+  "id": "akshad135.wordle",
   "name": "Wordle",
   "version": "1.0.0",
-  "author": "akshad",
-  "description": "Daily NYT Wordle in the bar: click the green W to play",
+  "author": "Akshad Agrawal",
+  "license": "MIT",
+  "description": "Daily NYT Wordle and archive practice in the bar: click the green W to play",
   "kinds": [
     "bar-widget"
   ],
@@ -13,7 +14,7 @@
   },
   "barWidget": {
     "displayName": "Wordle",
-    "description": "Daily NYT Wordle: a playable popup with the official answer, fetched once per day",
+    "description": "Daily NYT Wordle: a playable popup with the official answer and practice mode",
     "category": "Games",
     "allowMultiple": false,
     "defaultSection": "right"

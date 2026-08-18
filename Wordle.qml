@@ -22,8 +22,8 @@ import "data/guesses.js" as GuessMod
 
 Panel {
   id: root
-  moduleName: "akshad.wordle"
-  ipcTarget: "akshad.wordle"
+  moduleName: "akshad135.wordle"
+  ipcTarget: "akshad135.wordle"
   manageIpc: false
 
   // ---------------------------------------------------------------- config

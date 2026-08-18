@@ -13,29 +13,21 @@ A native [Omarchy](https://omarchy.org/) status bar and popup plugin for playing
 - **Animations:** Letter pop-ins, flip reveals, shake feedback on invalid guesses, and hover highlighting.
 - **Persistent State:** Saves in-progress daily games across shell restarts and theme switches.
 - **Offline Support:** Includes a bundled 2,309-word official dictionary for offline gameplay.
-- **IPC Support:** Toggle or summon the game via `omarchy-shell akshad.wordle toggle`.
+- **IPC Support:** Toggle or summon the game via `omarchy-shell akshad135.wordle toggle`.
 
 ## Installation
 
-Clone the repository into your Omarchy plugins directory:
+Install and enable the plugin with a single command:
 
 ```bash
-git clone https://github.com/Akshad135/wordle.git ~/.config/omarchy/plugins/akshad.wordle
+omarchy plugin add https://github.com/Akshad135/wordle.git --enable
 ```
 
-Add `akshad.wordle` to your status bar in `~/.config/omarchy/shell.json`:
+Alternatively, to install manually:
 
-```jsonc
-{
-  "bar": {
-    "sections": {
-      "right": [
-        // ...
-        "akshad.wordle"
-      ]
-    }
-  }
-}
+```bash
+git clone https://github.com/Akshad135/wordle.git ~/.config/omarchy/plugins/akshad135.wordle
+omarchy plugin enable akshad135.wordle --section right
 ```
 
 Restart the shell to load the widget:
@@ -46,7 +38,7 @@ omarchy restart shell
 
 ## How to Play
 
-- Click the **W** icon in the bar or bind a key to `omarchy-shell akshad.wordle toggle`.
+- Click the **W** icon in the bar or bind a shortcut to `omarchy-shell akshad135.wordle toggle`.
 - **Daily:** Plays today's official NYT puzzle.
 - **Random:** Plays archived puzzles from past dates with a refresh button (`󰑐`) to roll a new word anytime.
 - **Controls:**
