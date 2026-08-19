@@ -34,6 +34,7 @@ omarchy restart shell
 - Click the **W** icon in the bar or bind a shortcut to `omarchy-shell akshad135.wordle toggle`.
 - **Daily:** Plays today's official NYT puzzle.
 - **Random:** Plays archived puzzles from past dates with a refresh button (`󰑐`) to roll a new word anytime.
+- **Stats:** View your lifetime stats, streaks, guess distribution histogram, 20-week activity heatmap, and replay past boards.
 - **Controls:**
   - `A-Z`: Type letters
   - `Enter`: Submit guess
@@ -57,6 +58,7 @@ omarchy plugin remove akshad135.wordle
 
 - `omarchy` / `quickshell` (status bar framework)
 - `curl` (fetching daily NYT puzzle solutions)
+- `wl-copy` (optional: copying game replay scorecard to clipboard)
 
 ---
 
