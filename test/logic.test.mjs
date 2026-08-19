@@ -11,7 +11,8 @@ const sandbox = {}
 const Logic = new Function(src + `
   return {
     daysSinceLaunch, dayKey, isGuessLength, evaluateGuess, isWin,
-    keyboardStates, fallbackSolution
+    keyboardStates, fallbackSolution, computeStreaks, computeSummary,
+    recordGame, generateHeatmap, formatShareText
   }
 `).call(sandbox)
 
@@ -85,5 +86,92 @@ check("modulo wrap", Logic.fallbackSolution(answers, 0), "CIGAR")
 check("negative day", Logic.fallbackSolution(answers, -1), "SISSY")
 check("empty list", Logic.fallbackSolution([], 5), "")
 
+console.log("== computeStreaks ==")
+const dailyData = {
+  "2026-08-10": { win: true },
+  "2026-08-11": { win: true },
+  "2026-08-12": { win: true },
+  "2026-08-14": { win: true },
+  "2026-08-15": { win: true },
+  "2026-08-16": { win: true },
+  "2026-08-17": { win: true },
+  "2026-08-18": { win: true },
+  "2026-08-19": { win: true }
+}
+const sToday = Logic.computeStreaks(dailyData, "2026-08-19")
+check("current streak is 6 (14th-19th)", sToday.currentStreak, 6)
+check("max streak is 6", sToday.maxStreak, 6)
+
+const sTomorrowNotPlayed = Logic.computeStreaks(dailyData, "2026-08-20")
+check("current streak stays alive if yesterday was won", sTomorrowNotPlayed.currentStreak, 6)
+
+const sMissedTwoDays = Logic.computeStreaks(dailyData, "2026-08-22")
+check("current streak drops to 0 if missed", sMissedTwoDays.currentStreak, 0)
+
+console.log("== recordGame & computeSummary ==")
+let history = {}
+history = Logic.recordGame(history, {
+  date: "2026-08-18",
+  mode: "daily",
+  id: 1765,
+  solution: "STRIP",
+  guesses: ["CRANE", "STRIP"],
+  evaluations: [["absent","absent","absent","absent","absent"], ["correct","correct","correct","correct","correct"]],
+  guessesCount: 2,
+  win: true
+})
+history = Logic.recordGame(history, {
+  date: "2026-08-19",
+  mode: "daily",
+  id: 1766,
+  solution: "GRILL",
+  guesses: ["PUDGE", "GRIPE", "BLOWS", "GRILL"],
+  evaluations: [
+    ["absent","absent","absent","present","absent"],
+    ["correct","correct","correct","absent","absent"],
+    ["absent","present","absent","absent","absent"],
+    ["correct","correct","correct","correct","correct"]
+  ],
+  guessesCount: 4,
+  win: true
+})
+history = Logic.recordGame(history, {
+  date: "2026-08-19",
+  mode: "random",
+  solution: "AUDIO",
+  guesses: ["AUDIO"],
+  evaluations: [["correct","correct","correct","correct","correct"]],
+  guessesCount: 1,
+  win: true
+})
+
+check("playedDaily count", history.summary.playedDaily, 2)
+check("wonDaily count", history.summary.wonDaily, 2)
+check("playedRandom count", history.summary.playedRandom, 1)
+check("wonRandom count", history.summary.wonRandom, 1)
+check("playedTotal count", history.summary.playedTotal, 3)
+check("distributionDaily 2 guesses", history.summary.distributionDaily["2"], 1)
+check("distributionDaily 4 guesses", history.summary.distributionDaily["4"], 1)
+check("distributionTotal 1 guess (random)", history.summary.distributionTotal["1"], 1)
+check("distributionTotal 2 guesses (daily)", history.summary.distributionTotal["2"], 1)
+check("distributionTotal 4 guesses (daily)", history.summary.distributionTotal["4"], 1)
+check("avgGuessesTotal", history.summary.avgGuessesTotal, "2.3")
+check("currentDailyStreak", history.summary.currentDailyStreak, 2)
+
+console.log("== generateHeatmap ==")
+const grid = Logic.generateHeatmap(history, 4, new Date(2026, 7, 19))
+check("grid has 28 days for 4 weeks", grid.length, 28)
+const todayCell = grid.find(c => c.date === "2026-08-19")
+check("today cell is found", !!todayCell, true)
+check("today cell has daily game", todayCell.hasDaily, true)
+check("today cell status is good (4 guesses)", todayCell.status, "good")
+check("today cell total games is 2 (1 daily + 1 random)", todayCell.totalGames, 2)
+
+console.log("== formatShareText ==")
+const share = Logic.formatShareText(history.daily["2026-08-19"])
+check("share text contains header", share.includes("Wordle #1766 4/6"), true)
+check("share text contains 4 rows of emojis", share.split("\n").filter(l => l.includes("🟩") || l.includes("⬛") || l.includes("🟨")).length, 4)
+
 console.log("\n" + passed + " passed, " + failed + " failed")
 process.exit(failed === 0 ? 0 : 1)
+

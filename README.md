@@ -8,10 +8,11 @@ A native [Omarchy](https://omarchy.org/) status bar and popup plugin for playing
 
 - **Daily NYT Wordle:** Fetches and synchronizes today's official NYT puzzle and solution.
 - **Random / Practice Mode:** Play random past Wordles from the archive (2021 to present) with an on-demand refresh button.
+- **Stats Dashboard & Heatmap:** Comprehensive stats page featuring win rates, streaks, guess distribution histogram, a 20-week GitHub-style activity calendar heatmap, and interactive per-game board replays with copyable share text.
 - **Adaptive Theming:** Automatically inherits colors from your active Omarchy theme (`colors.toml`) with dynamic luminance-based text contrast.
 - **Dual Input:** Full physical keyboard navigation and on-screen virtual keyboard with tactile interaction.
 - **Animations:** Letter pop-ins, flip reveals, shake feedback on invalid guesses, and hover highlighting.
-- **Persistent State:** Saves in-progress daily games across shell restarts and theme switches.
+- **Persistent State:** Saves in-progress games and full historical records across shell restarts and theme switches.
 - **Offline Support:** Includes a bundled 2,309-word official dictionary for offline gameplay.
 - **IPC Support:** Toggle or summon the game via `omarchy-shell akshad135.wordle toggle`.
 
@@ -64,7 +65,7 @@ omarchy plugin remove akshad135.wordle
 - **Network:** HTTPS only (`https://www.nytimes.com/svc/wordle/v2/`), timeout-bounded, zero telemetry.
 - **Execution:** Structured argument arrays without shell interpolation.
 - **Privilege Boundary:** Runs entirely as an unprivileged user process without elevated permissions or background daemons.
-- **State Storage:** Strictly stored within `~/.local/state/omarchy/wordle-state.json`.
+- **State Storage:** Strictly stored within `~/.local/state/omarchy/wordle-state.json` (active game) and `~/.local/state/omarchy/wordle-history.json` (completion history & stats).
 
 ---
 

@@ -27,7 +27,15 @@ Item {
     Keys.priority: Keys.BeforeItem
     Keys.onPressed: function(event) {
       if (event.key === Qt.Key_Escape) {
+        if (game.host.gameMode === "stats" && statsView.selectedGame !== null) {
+          statsView.closeReplay()
+          event.accepted = true
+          return
+        }
         game.host.requestClose(); event.accepted = true; return
+      }
+      if (game.host.gameMode === "stats") {
+        return
       }
       if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
         game.host.handleTab(); event.accepted = true; return
@@ -55,8 +63,8 @@ Item {
     // ---- header ----------------------------------------------------------
     Item {
       width: parent.width
-      height: Style.space(30)
-      implicitHeight: Style.space(30)
+      height: Style.space(32)
+      implicitHeight: Style.space(32)
 
       Row {
         anchors.left: parent.left
@@ -73,12 +81,12 @@ Item {
           font.letterSpacing: 2.0
         }
 
-        // Mode Segmented Switcher: [ Daily ] [ Random ]
+        // Mode Segmented Switcher: [ Daily ] [ Random ] [ Stats ]
         Rectangle {
           anchors.verticalCenter: parent.verticalCenter
-          height: Style.space(24)
+          height: Style.space(26)
           width: modeRow.implicitWidth + Style.space(4)
-          radius: Style.space(12)
+          radius: Style.space(13)
           color: Util.alpha(game.host.foreground, 0.08)
           border.width: 1
           border.color: Util.alpha(game.host.foreground, 0.12)
@@ -90,9 +98,9 @@ Item {
 
             // Daily tab
             Rectangle {
-              width: dailyText.implicitWidth + Style.space(12)
-              height: Style.space(20)
-              radius: Style.space(10)
+              width: dailyText.implicitWidth + Style.space(14)
+              height: Style.space(22)
+              radius: Style.space(11)
               color: game.host.gameMode === "daily" ? Util.alpha(game.host.foreground, 0.18) : "transparent"
 
               Text {
@@ -114,9 +122,9 @@ Item {
 
             // Random tab
             Rectangle {
-              width: randomText.implicitWidth + Style.space(12)
-              height: Style.space(20)
-              radius: Style.space(10)
+              width: randomText.implicitWidth + Style.space(14)
+              height: Style.space(22)
+              radius: Style.space(11)
               color: game.host.gameMode === "random" ? Util.alpha(game.host.foreground, 0.18) : "transparent"
 
               Text {
@@ -133,6 +141,30 @@ Item {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 onClicked: game.host.setMode("random")
+              }
+            }
+
+            // Stats tab
+            Rectangle {
+              width: statsTabBtnText.implicitWidth + Style.space(14)
+              height: Style.space(22)
+              radius: Style.space(11)
+              color: game.host.gameMode === "stats" ? Util.alpha(game.host.foreground, 0.18) : "transparent"
+
+              Text {
+                id: statsTabBtnText
+                anchors.centerIn: parent
+                text: "Stats"
+                color: game.host.gameMode === "stats" ? game.host.foreground : game.host.dim
+                font.family: game.host.fontFamily
+                font.pixelSize: Style.font.caption
+                font.bold: game.host.gameMode === "stats"
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: game.host.setMode("stats")
               }
             }
           }
@@ -186,6 +218,7 @@ Item {
           font.pixelSize: Style.font.caption
           font.bold: true
           font.letterSpacing: 0.8
+          visible: game.host.gameMode !== "stats"
         }
 
         Rectangle {
@@ -214,9 +247,18 @@ Item {
       }
     }
 
+    // ---- Stats View (visible in Stats mode) -------------------------------
+    StatsView {
+      id: statsView
+      host: game.host
+      visible: game.host.gameMode === "stats"
+      width: parent.width
+    }
+
     // ---- grid ------------------------------------------------------------
     Column {
       id: gridColumn
+      visible: game.host.gameMode !== "stats"
       anchors.horizontalCenter: parent.horizontalCenter
       spacing: game.host.tileGap
 
@@ -259,6 +301,7 @@ Item {
 
     // ---- status line -----------------------------------------------------
     Text {
+      visible: game.host.gameMode !== "stats"
       width: parent.width
       height: Style.space(22)
       horizontalAlignment: Text.AlignHCenter
@@ -276,6 +319,7 @@ Item {
     // ---- keyboard --------------------------------------------------------
     Column {
       id: keyboardCol
+      visible: game.host.gameMode !== "stats"
       anchors.horizontalCenter: parent.horizontalCenter
       width: parent.width
       spacing: game.host.keyGap

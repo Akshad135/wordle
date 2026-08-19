@@ -140,28 +140,84 @@ Panel {
     onLoaded: if (root.gameMode === "daily") root.loadSavedState(text())
   }
 
+  FileView {
+    id: historyFile
+    path: Quickshell.env("HOME") + "/.local/state/omarchy/wordle-history.json"
+    watchChanges: false
+    atomicWrites: true
+    printErrors: false
+    onLoaded: root.loadHistory(text())
+  }
+
+  property var history: ({ daily: {}, random: [], summary: {} })
+
+  function loadHistory(rawText) {
+    try {
+      var data = JSON.parse(rawText || "")
+      if (data && (data.daily || data.random || data.summary)) {
+        if (!data.summary || !data.summary.distributionTotal) {
+          data.summary = Logic.computeSummary(data, Logic.dayKey(new Date()))
+        }
+        root.history = data
+      }
+    } catch (e) {}
+  }
+
+  function saveHistory() {
+    if (!root.history) return
+    historyFile.setText(JSON.stringify(root.history, null, 2) + "\n")
+  }
+
+  function copyToClipboard(str) {
+    if (clipProc.running) clipProc.running = false
+    clipProc.command = ["wl-copy", String(str || "")]
+    clipProc.running = true
+  }
+
+  function recordGameFinished(isWin) {
+    if (root.solution === "") return
+    var entry = {
+      date: root.gameMode === "daily" ? (root.dayKey || Logic.dayKey(new Date())) : Logic.dayKey(new Date()),
+      mode: root.gameMode,
+      id: root.puzzleId,
+      solution: root.solution,
+      printDate: root.printDate,
+      guesses: root.rows,
+      evaluations: root.evaluations,
+      guessesCount: root.statusIndex,
+      win: isWin,
+      timestamp: Date.now()
+    }
+    root.history = Logic.recordGame(root.history, entry)
+    root.saveHistory()
+  }
+
   function setMode(mode) {
     if (mode === root.gameMode) return
     if (mode === "daily") {
-      // Stash current random game
-      root.randomSolution = root.solution
-      root.randomPuzzleId = root.puzzleId
-      root.randomPrintDate = root.printDate
-      root.randomSource = root.source
-      root.randomRows = root.rows
-      root.randomEvaluations = root.evaluations
-      root.randomStatusIndex = root.statusIndex
-      root.randomCurrentGuess = root.currentGuess
-      root.randomFinished = root.finished
-      root.randomLost = root.lost
-      root.randomMessage = root.message
+      // Stash current random game if coming from random
+      if (root.gameMode === "random") {
+        root.randomSolution = root.solution
+        root.randomPuzzleId = root.puzzleId
+        root.randomPrintDate = root.printDate
+        root.randomSource = root.source
+        root.randomRows = root.rows
+        root.randomEvaluations = root.evaluations
+        root.randomStatusIndex = root.statusIndex
+        root.randomCurrentGuess = root.currentGuess
+        root.randomFinished = root.finished
+        root.randomLost = root.lost
+        root.randomMessage = root.message
+      }
 
       root.gameMode = "daily"
       root.ensureSolution()
       root.loadSavedState(stateFile.text())
     } else if (mode === "random") {
-      // Persist daily game
-      root.saveState()
+      if (root.gameMode === "daily") {
+        // Persist daily game
+        root.saveState()
+      }
 
       root.gameMode = "random"
       if (root.randomSolution !== "") {
@@ -179,6 +235,23 @@ Panel {
       } else {
         root.fetchRandomGame()
       }
+    } else if (mode === "stats") {
+      if (root.gameMode === "daily") {
+        root.saveState()
+      } else if (root.gameMode === "random") {
+        root.randomSolution = root.solution
+        root.randomPuzzleId = root.puzzleId
+        root.randomPrintDate = root.printDate
+        root.randomSource = root.source
+        root.randomRows = root.rows
+        root.randomEvaluations = root.evaluations
+        root.randomStatusIndex = root.statusIndex
+        root.randomCurrentGuess = root.currentGuess
+        root.randomFinished = root.finished
+        root.randomLost = root.lost
+        root.randomMessage = root.message
+      }
+      root.gameMode = "stats"
     }
   }
 
@@ -348,10 +421,12 @@ Panel {
     if (Logic.isWin(states)) {
       finished = true
       message = "You got it in " + statusIndex + (statusIndex === 1 ? " guess!" : " guesses!")
+      recordGameFinished(true)
     } else if (statusIndex >= 6) {
       finished = true
       lost = true
       message = "The word was " + solution
+      recordGameFinished(false)
     }
 
     saveState()
@@ -407,6 +482,11 @@ Panel {
         root.finished = Boolean(data.finished)
         root.lost = Boolean(data.lost)
         if (data.message) root.message = data.message
+
+        if (root.finished && root.history && (!root.history.daily || !root.history.daily[root.dayKey])) {
+          var isWin = !root.lost && root.evaluations.length > 0 && Logic.isWin(root.evaluations[root.evaluations.length - 1])
+          root.recordGameFinished(isWin)
+        }
       }
     } catch (e) {}
   }
@@ -598,15 +678,21 @@ Panel {
   IpcHandler {
     target: root.ipcTarget
 
-    function open(): void { root.open() }
-    function close(): void { root.close() }
-    function show(): void { root.open() }
-    function hide(): void { root.close() }
-    function toggle(): void { root.toggle() }
-    function refresh(): void { root.ensureSolution() }
+    function open() { root.open() }
+    function close() { root.close() }
+    function show() { root.open() }
+    function hide() { root.close() }
+    function toggle() { root.toggle() }
+    function refresh() { root.ensureSolution() }
   }
 
   // ------------------------------------------------------------- data fetch
+
+  Process {
+    id: clipProc
+    running: false
+    command: ["wl-copy", ""]
+  }
 
   Process {
     id: fetchProc

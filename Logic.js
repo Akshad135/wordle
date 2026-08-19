@@ -87,6 +87,302 @@ function randomPastDate() {
   return new Date(LAUNCH_LOCAL.getTime() + randomDay * 86400000)
 }
 
+function parseDateStr(str) {
+  if (!str) return new Date()
+  var parts = String(str).split("-")
+  if (parts.length !== 3) return new Date()
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+}
+
+function computeStreaks(dailyMap, todayStr) {
+  dailyMap = dailyMap || {}
+  var keys = Object.keys(dailyMap).sort()
+  var maxStreak = 0
+  var runningStreak = 0
+  var prevDate = null
+
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i]
+    var entry = dailyMap[k]
+    var d = parseDateStr(k)
+
+    if (entry && entry.win) {
+      if (prevDate) {
+        var diff = Math.round((d - prevDate) / 86400000)
+        if (diff === 1) {
+          runningStreak++
+        } else if (diff > 1) {
+          runningStreak = 1
+        }
+      } else {
+        runningStreak = 1
+      }
+      prevDate = d
+      if (runningStreak > maxStreak) maxStreak = runningStreak
+    } else {
+      runningStreak = 0
+      prevDate = null
+    }
+  }
+
+  // Current streak check
+  var currentStreak = 0
+  var refDate = todayStr ? parseDateStr(todayStr) : new Date()
+  var refKey = dayKey(refDate)
+  var yesterday = new Date(refDate.getTime() - 86400000)
+  var yesterdayKey = dayKey(yesterday)
+
+  var startKey = ""
+  if (dailyMap[refKey] && dailyMap[refKey].win) {
+    startKey = refKey
+  } else if (dailyMap[yesterdayKey] && dailyMap[yesterdayKey].win) {
+    startKey = yesterdayKey
+  }
+
+  if (startKey) {
+    var checkDate = parseDateStr(startKey)
+    while (true) {
+      var ck = dayKey(checkDate)
+      if (dailyMap[ck] && dailyMap[ck].win) {
+        currentStreak++
+        checkDate = new Date(checkDate.getTime() - 86400000)
+      } else {
+        break
+      }
+    }
+  }
+
+  return {
+    currentStreak: currentStreak,
+    maxStreak: maxStreak
+  }
+}
+
+function computeSummary(history, todayStr) {
+  history = history || {}
+  var daily = history.daily || {}
+  var random = history.random || []
+
+  var dailyKeys = Object.keys(daily)
+  var playedDaily = 0
+  var wonDaily = 0
+  var totalGuessesDaily = 0
+  var distDaily = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "fail": 0 }
+
+  for (var i = 0; i < dailyKeys.length; i++) {
+    var g = daily[dailyKeys[i]]
+    if (!g) continue
+    playedDaily++
+    if (g.win) {
+      wonDaily++
+      var gc = Math.min(6, Math.max(1, Number(g.guessesCount) || 1))
+      distDaily[String(gc)] = (distDaily[String(gc)] || 0) + 1
+      totalGuessesDaily += gc
+    } else {
+      distDaily["fail"] = (distDaily["fail"] || 0) + 1
+    }
+  }
+
+  var playedRandom = 0
+  var wonRandom = 0
+  var totalGuessesRandom = 0
+  var distRandom = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "fail": 0 }
+
+  for (var j = 0; j < random.length; j++) {
+    var rg = random[j]
+    if (!rg) continue
+    playedRandom++
+    if (rg.win) {
+      wonRandom++
+      var rgc = Math.min(6, Math.max(1, Number(rg.guessesCount) || 1))
+      distRandom[String(rgc)] = (distRandom[String(rgc)] || 0) + 1
+      totalGuessesRandom += rgc
+    } else {
+      distRandom["fail"] = (distRandom["fail"] || 0) + 1
+    }
+  }
+
+  var distTotal = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "fail": 0 }
+  for (var k = 1; k <= 6; k++) {
+    distTotal[String(k)] = (distDaily[String(k)] || 0) + (distRandom[String(k)] || 0)
+  }
+  distTotal["fail"] = (distDaily["fail"] || 0) + (distRandom["fail"] || 0)
+
+  var streaks = computeStreaks(daily, todayStr || dayKey(new Date()))
+  var totalPlayed = playedDaily + playedRandom
+  var totalWon = wonDaily + wonRandom
+  var totalGuesses = totalGuessesDaily + totalGuessesRandom
+
+  return {
+    playedDaily: playedDaily,
+    wonDaily: wonDaily,
+    winRateDaily: playedDaily > 0 ? Math.round((wonDaily / playedDaily) * 100) : 0,
+    avgGuessesDaily: wonDaily > 0 ? (totalGuessesDaily / wonDaily).toFixed(1) : "0.0",
+    distributionDaily: distDaily,
+    currentDailyStreak: streaks.currentStreak,
+    maxDailyStreak: streaks.maxStreak,
+
+    playedRandom: playedRandom,
+    wonRandom: wonRandom,
+    winRateRandom: playedRandom > 0 ? Math.round((wonRandom / playedRandom) * 100) : 0,
+    avgGuessesRandom: wonRandom > 0 ? (totalGuessesRandom / wonRandom).toFixed(1) : "0.0",
+    distributionRandom: distRandom,
+
+    playedTotal: totalPlayed,
+    wonTotal: totalWon,
+    winRateTotal: totalPlayed > 0 ? Math.round((totalWon / totalPlayed) * 100) : 0,
+    avgGuessesTotal: totalWon > 0 ? (totalGuesses / totalWon).toFixed(1) : "0.0",
+    distributionTotal: distTotal
+  }
+}
+
+function recordGame(history, gameData) {
+  history = history || {}
+  if (!history.daily) history.daily = {}
+  if (!Array.isArray(history.random)) history.random = []
+
+  var dateKey = gameData.date || dayKey(new Date())
+  var entry = {
+    date: dateKey,
+    mode: gameData.mode || "daily",
+    id: Number(gameData.id) || 0,
+    solution: String(gameData.solution || "").toUpperCase(),
+    printDate: String(gameData.printDate || ""),
+    guesses: Array.isArray(gameData.guesses) ? gameData.guesses : [],
+    evaluations: Array.isArray(gameData.evaluations) ? gameData.evaluations : [],
+    guessesCount: Number(gameData.guessesCount) || (gameData.guesses ? gameData.guesses.length : 0),
+    win: Boolean(gameData.win),
+    timestamp: Number(gameData.timestamp) || Date.now()
+  }
+
+  if (entry.mode === "daily") {
+    history.daily[dateKey] = entry
+  } else {
+    history.random.push(entry)
+  }
+
+  history.summary = computeSummary(history, dateKey)
+  return history
+}
+
+function generateHeatmap(history, numWeeks, refDate) {
+  history = history || {}
+  var daily = history.daily || {}
+  var random = history.random || []
+
+  // Group random games by date
+  var randomByDate = {}
+  for (var i = 0; i < random.length; i++) {
+    var rg = random[i]
+    if (rg && rg.date) {
+      if (!randomByDate[rg.date]) randomByDate[rg.date] = []
+      randomByDate[rg.date].push(rg)
+    }
+  }
+
+  var end = refDate ? new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate()) : new Date()
+  end.setHours(0, 0, 0, 0)
+  var todayStr = dayKey(end)
+
+  // Align end to Sunday of the current week (ISO: Mon=0, Sun=6)
+  var endDayOfWeek = (end.getDay() + 6) % 7 // 0 = Mon ... 6 = Sun
+  var daysToSunday = 6 - endDayOfWeek
+  var gridEnd = new Date(end.getTime() + daysToSunday * 86400000)
+
+  var totalDays = (numWeeks || 20) * 7
+  var gridStart = new Date(gridEnd.getTime() - (totalDays - 1) * 86400000)
+
+  var cells = []
+  var cur = new Date(gridStart)
+
+  while (cur <= gridEnd) {
+    var k = dayKey(cur)
+    var isFuture = cur > end
+    var dGame = daily[k] || null
+    var rGames = randomByDate[k] || []
+    var isToday = (k === todayStr)
+    var dayOfWeek = (cur.getDay() + 6) % 7
+
+    var dailyStatus = "none"
+    var dailyGuesses = 0
+    if (dGame) {
+      if (dGame.win) {
+        dailyStatus = dGame.guessesCount <= 3 ? "great" : "good"
+        dailyGuesses = dGame.guessesCount
+      } else {
+        dailyStatus = "fail"
+        dailyGuesses = 6
+      }
+    }
+
+    var randomStatus = "none"
+    var randomGuesses = 0
+    if (rGames.length > 0) {
+      var bestWin = 99
+      var hasWin = false
+      for (var r = 0; r < rGames.length; r++) {
+        if (rGames[r].win) {
+          hasWin = true
+          if (rGames[r].guessesCount < bestWin) bestWin = rGames[r].guessesCount
+        }
+      }
+      if (hasWin) {
+        randomStatus = bestWin <= 3 ? "great" : "good"
+        randomGuesses = bestWin
+      } else {
+        randomStatus = "fail"
+        randomGuesses = 6
+      }
+    }
+
+    var allStatus = dailyStatus !== "none" ? dailyStatus : randomStatus
+    var totalCount = (dGame ? 1 : 0) + rGames.length
+
+    cells.push({
+      date: k,
+      dayOfMonth: cur.getDate(),
+      month: cur.getMonth() + 1,
+      dayOfWeek: dayOfWeek,
+      isFuture: isFuture,
+      isToday: isToday,
+      status: allStatus,
+      dailyStatus: dailyStatus,
+      randomStatus: randomStatus,
+      allStatus: allStatus,
+      dailyGuesses: dailyGuesses,
+      randomGuesses: randomGuesses,
+      hasDaily: !!dGame,
+      dailyGame: dGame,
+      randomGames: rGames,
+      totalGames: totalCount
+    })
+
+    cur = new Date(cur.getTime() + 86400000)
+  }
+
+  return cells
+}
+
+function formatShareText(game) {
+  if (!game) return ""
+  var header = "Wordle " + (game.id > 0 ? "#" + game.id : (game.date || "Practice")) + " " +
+    (game.win ? game.guessesCount : "X") + "/6"
+  var lines = [header, ""]
+  var evals = game.evaluations || []
+  for (var r = 0; r < evals.length; r++) {
+    var row = evals[r] || []
+    var emojiRow = ""
+    for (var c = 0; c < row.length; c++) {
+      var mark = row[c]
+      if (mark === "correct") emojiRow += "🟩"
+      else if (mark === "present") emojiRow += "🟨"
+      else emojiRow += "⬛"
+    }
+    lines.push(emojiRow)
+  }
+  return lines.join("\n")
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     daysSinceLaunch: daysSinceLaunch,
@@ -97,6 +393,12 @@ if (typeof module !== "undefined" && module.exports) {
     keyboardStates: keyboardStates,
     fallbackSolution: fallbackSolution,
     randomPastDate: randomPastDate,
-    LAUNCH_LOCAL: LAUNCH_LOCAL
+    LAUNCH_LOCAL: LAUNCH_LOCAL,
+    parseDateStr: parseDateStr,
+    computeStreaks: computeStreaks,
+    computeSummary: computeSummary,
+    recordGame: recordGame,
+    generateHeatmap: generateHeatmap,
+    formatShareText: formatShareText
   }
 }
