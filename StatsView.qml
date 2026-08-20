@@ -9,7 +9,7 @@ Item {
   id: statsView
 
   required property QtObject host
-  property var historyData: host ? host.history : ({ daily: {}, random: [], summary: {} })
+  readonly property var historyData: (host && host.history) ? host.history : ({ daily: {}, random: [], summary: {} })
   property string filterMode: "daily"   // "daily" | "random" | "all"
 
   // Replay Inspector state
@@ -21,7 +21,7 @@ Item {
   implicitWidth: parent ? parent.width : Style.space(380)
   implicitHeight: mainColumn.childrenRect.height
 
-  readonly property var summary: historyData && historyData.summary ? historyData.summary : ({})
+  readonly property var summary: (historyData && historyData.summary) ? historyData.summary : ({})
   readonly property var heatmapCells: Logic.generateHeatmap(historyData, 20, new Date())
 
   function openReplay(cell) {

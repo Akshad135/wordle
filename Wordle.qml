@@ -91,7 +91,7 @@ Panel {
 
   // ------------------------------------------------------------- game state
 
-  property string gameMode: "daily"      // "daily" | "random"
+  property string gameMode: "daily"      // "daily" | "random" | "stats"
   property string solution: ""
   property int puzzleId: 0
   property string printDate: ""
@@ -104,9 +104,22 @@ Panel {
   property bool finished: false
   property bool lost: false
   property string message: ""            // errors, result announcements
-  property string fetchedText: ""
 
-  // Memory stash for Random mode across tab toggles
+  // Memory stash for Daily mode
+  property string dailySolution: ""
+  property int dailyPuzzleId: 0
+  property string dailyPrintDate: ""
+  property string dailySource: ""
+  property string dailyDayKey: ""
+  property var dailyRows: []
+  property var dailyEvaluations: []
+  property int dailyStatusIndex: 0
+  property string dailyCurrentGuess: ""
+  property bool dailyFinished: false
+  property bool dailyLost: false
+  property string dailyMessage: ""
+
+  // Memory stash for Random mode
   property string randomSolution: ""
   property int randomPuzzleId: 0
   property string randomPrintDate: ""
@@ -122,8 +135,8 @@ Panel {
   readonly property bool loading: solution === ""
   readonly property string idLine: {
     if (source === "offline") return "OFFLINE"
-    if (gameMode === "daily") return puzzleId > 0 ? "#" + puzzleId : ""
-    return puzzleId > 0 ? ("#" + puzzleId + (printDate ? " • " + printDate : "")) : "RANDOM"
+    if (puzzleId > 0) return "#" + puzzleId
+    return gameMode === "random" ? "RANDOM" : ""
   }
   readonly property string statusText: loading
     ? (gameMode === "random" ? "Loading random word…" : "Loading today's word…")
@@ -137,7 +150,7 @@ Panel {
     watchChanges: false
     atomicWrites: true
     printErrors: false
-    onLoaded: if (root.gameMode === "daily") root.loadSavedState(text())
+    onLoaded: root.loadSavedState(text())
   }
 
   FileView {
@@ -150,8 +163,11 @@ Panel {
   }
 
   property var history: ({ daily: {}, random: [], summary: {} })
+  property bool historyLoaded: false
+  property bool stateLoaded: false
 
   function loadHistory(rawText) {
+    root.historyLoaded = true
     try {
       var data = JSON.parse(rawText || "")
       if (data && (data.daily || data.random || data.summary)) {
@@ -161,10 +177,13 @@ Panel {
         root.history = data
       }
     } catch (e) {}
+    if (root.stateLoaded) {
+      root.ensureDailyRecorded()
+    }
   }
 
   function saveHistory() {
-    if (!root.history) return
+    if (!root.history || !root.historyLoaded) return
     historyFile.setText(JSON.stringify(root.history, null, 2) + "\n")
   }
 
@@ -182,8 +201,8 @@ Panel {
       id: root.puzzleId,
       solution: root.solution,
       printDate: root.printDate,
-      guesses: root.rows,
-      evaluations: root.evaluations,
+      guesses: root.rows.slice(),
+      evaluations: root.evaluations.slice(),
       guessesCount: root.statusIndex,
       win: isWin,
       timestamp: Date.now()
@@ -192,87 +211,131 @@ Panel {
     root.saveHistory()
   }
 
+  function ensureDailyRecorded() {
+    if (!root.historyLoaded) return
+    var targetDayKey = root.dayKey || Logic.dayKey(new Date())
+    var isDailyFinished = root.dailyFinished || (root.gameMode === "daily" && root.finished)
+    if (!isDailyFinished) return
+    if (!root.history || !root.history.daily || !root.history.daily[targetDayKey]) {
+      var evals = (root.dailyEvaluations && root.dailyEvaluations.length > 0) ? root.dailyEvaluations : root.evaluations
+      var isWin = !(root.dailyLost || root.lost) && evals.length > 0 && Logic.isWin(evals[evals.length - 1])
+      var entry = {
+        date: targetDayKey,
+        mode: "daily",
+        id: root.dailyPuzzleId || root.puzzleId,
+        solution: root.dailySolution || root.solution,
+        printDate: root.dailyPrintDate || root.printDate,
+        guesses: (root.dailyRows || root.rows).slice(),
+        evaluations: evals.slice(),
+        guessesCount: root.dailyStatusIndex || root.statusIndex,
+        win: isWin,
+        timestamp: Date.now()
+      }
+      root.history = Logic.recordGame(root.history, entry)
+      root.saveHistory()
+    }
+  }
+
+  function stashCurrentMode() {
+    if (root.gameMode === "daily") {
+      root.dailySolution = root.solution
+      root.dailyPuzzleId = root.puzzleId
+      root.dailyPrintDate = root.printDate
+      root.dailySource = root.source
+      root.dailyDayKey = root.dayKey
+      root.dailyRows = root.rows
+      root.dailyEvaluations = root.evaluations
+      root.dailyStatusIndex = root.statusIndex
+      root.dailyCurrentGuess = root.currentGuess
+      root.dailyFinished = root.finished
+      root.dailyLost = root.lost
+      root.dailyMessage = root.message
+    } else if (root.gameMode === "random") {
+      root.randomSolution = root.solution
+      root.randomPuzzleId = root.puzzleId
+      root.randomPrintDate = root.printDate
+      root.randomSource = root.source
+      root.randomRows = root.rows
+      root.randomEvaluations = root.evaluations
+      root.randomStatusIndex = root.statusIndex
+      root.randomCurrentGuess = root.currentGuess
+      root.randomFinished = root.finished
+      root.randomLost = root.lost
+      root.randomMessage = root.message
+    }
+  }
+
+  function applyMode(mode) {
+    if (mode === "daily") {
+      root.solution = root.dailySolution
+      root.puzzleId = root.dailyPuzzleId
+      root.printDate = root.dailyPrintDate
+      root.source = root.dailySource
+      root.rows = root.dailyRows
+      root.evaluations = root.dailyEvaluations
+      root.statusIndex = root.dailyStatusIndex
+      root.currentGuess = root.dailyCurrentGuess
+      root.finished = root.dailyFinished
+      root.lost = root.dailyLost
+      root.message = root.dailyMessage
+    } else if (mode === "random") {
+      root.solution = root.randomSolution
+      root.puzzleId = root.randomPuzzleId
+      root.printDate = root.randomPrintDate
+      root.source = root.randomSource
+      root.rows = root.randomRows
+      root.evaluations = root.randomEvaluations
+      root.statusIndex = root.randomStatusIndex
+      root.currentGuess = root.randomCurrentGuess
+      root.finished = root.randomFinished
+      root.lost = root.randomLost
+      root.message = root.randomMessage
+    }
+  }
+
   function setMode(mode) {
     if (mode === root.gameMode) return
+    root.stashCurrentMode()
+    root.gameMode = mode
+
     if (mode === "daily") {
-      // Stash current random game if coming from random
-      if (root.gameMode === "random") {
-        root.randomSolution = root.solution
-        root.randomPuzzleId = root.puzzleId
-        root.randomPrintDate = root.printDate
-        root.randomSource = root.source
-        root.randomRows = root.rows
-        root.randomEvaluations = root.evaluations
-        root.randomStatusIndex = root.statusIndex
-        root.randomCurrentGuess = root.currentGuess
-        root.randomFinished = root.finished
-        root.randomLost = root.lost
-        root.randomMessage = root.message
-      }
-
-      root.gameMode = "daily"
-      root.ensureSolution()
-      root.loadSavedState(stateFile.text())
+      root.ensureDailySolution()
+      root.applyMode("daily")
     } else if (mode === "random") {
-      if (root.gameMode === "daily") {
-        // Persist daily game
-        root.saveState()
-      }
-
-      root.gameMode = "random"
       if (root.randomSolution !== "") {
-        root.solution = root.randomSolution
-        root.puzzleId = root.randomPuzzleId
-        root.printDate = root.randomPrintDate
-        root.source = root.randomSource
-        root.rows = root.randomRows
-        root.evaluations = root.randomEvaluations
-        root.statusIndex = root.randomStatusIndex
-        root.currentGuess = root.randomCurrentGuess
-        root.finished = root.randomFinished
-        root.lost = root.randomLost
-        root.message = root.randomMessage
+        root.applyMode("random")
       } else {
         root.fetchRandomGame()
       }
     } else if (mode === "stats") {
-      if (root.gameMode === "daily") {
-        root.saveState()
-      } else if (root.gameMode === "random") {
-        root.randomSolution = root.solution
-        root.randomPuzzleId = root.puzzleId
-        root.randomPrintDate = root.printDate
-        root.randomSource = root.source
-        root.randomRows = root.rows
-        root.randomEvaluations = root.evaluations
-        root.randomStatusIndex = root.statusIndex
-        root.randomCurrentGuess = root.currentGuess
-        root.randomFinished = root.finished
-        root.randomLost = root.lost
-        root.randomMessage = root.message
-      }
-      root.gameMode = "stats"
+      // Game mode is stats, current game remains stashed
     }
+
+    root.saveState()
   }
 
   function fetchRandomGame() {
     var d = Logic.randomPastDate()
     var key = Logic.dayKey(d)
-    root.solution = ""
-    root.puzzleId = 0
-    root.printDate = ""
-    root.source = ""
-    root.rows = []
-    root.evaluations = []
-    root.statusIndex = 0
-    root.currentGuess = ""
-    root.finished = false
-    root.lost = false
-    root.message = ""
+    root.randomSolution = ""
+    root.randomPuzzleId = 0
+    root.randomPrintDate = ""
+    root.randomSource = ""
+    root.randomRows = []
+    root.randomEvaluations = []
+    root.randomStatusIndex = 0
+    root.randomCurrentGuess = ""
+    root.randomFinished = false
+    root.randomLost = false
+    root.randomMessage = ""
 
-    if (fetchProc.running) fetchProc.running = false
-    fetchProc.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "12", Data.apiUrl(key)]
-    fetchProc.running = true
+    if (root.gameMode === "random") {
+      root.applyMode("random")
+    }
+
+    if (randomFetchProc.running) randomFetchProc.running = false
+    randomFetchProc.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "12", Data.apiUrl(key)]
+    randomFetchProc.running = true
   }
 
   function restartGame() {
@@ -286,85 +349,121 @@ Panel {
     }
   }
 
-  function startNewGame() {
-    dayKey = Logic.dayKey(new Date())
-    solution = Data.solution()
-    puzzleId = Data.id()
-    printDate = ""
-    source = Data.source()
-    rows = []
-    evaluations = []
-    statusIndex = 0
-    currentGuess = ""
-    finished = false
-    lost = false
-    message = ""
-    if (gameMode === "daily") loadSavedState(stateFile.text())
+  function startNewDailyGame() {
+    root.dayKey = Logic.dayKey(new Date())
+    root.dailyDayKey = root.dayKey
+    root.dailySolution = Data.solution()
+    root.dailyPuzzleId = Data.id()
+    root.dailyPrintDate = ""
+    root.dailySource = Data.source()
+    root.dailyRows = []
+    root.dailyEvaluations = []
+    root.dailyStatusIndex = 0
+    root.dailyCurrentGuess = ""
+    root.dailyFinished = false
+    root.dailyLost = false
+    root.dailyMessage = ""
+    if (root.gameMode === "daily" || root.gameMode === "stats") {
+      root.applyMode("daily")
+    }
   }
 
-  function ensureSolution() {
+  function ensureDailySolution() {
     var key = Logic.dayKey(new Date())
+    root.dayKey = key
     if (Data.isSettled() && Data.dayKey() === key) {
-      if (root.dayKey !== key || root.solution === "") root.startNewGame()
+      if (root.dailySolution === "" || root.dailyDayKey !== key) {
+        root.dailySolution = Data.solution()
+        root.dailyPuzzleId = Data.id()
+        root.dailySource = Data.source()
+        root.dailyDayKey = key
+        if (root.gameMode === "daily" || root.gameMode === "stats") {
+          root.applyMode("daily")
+        }
+      }
       return
     }
-    if (fetchProc.running) return
-    if (root.dayKey !== key) root.startNewGame()
-    fetchProc.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "12", Data.apiUrl(key)]
-    fetchProc.running = true
+    if (dailyFetchProc.running) return
+    dailyFetchProc.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "12", Data.apiUrl(key)]
+    dailyFetchProc.running = true
   }
 
-  function onFetchDone(ok) {
+  function onDailyFetchDone(ok) {
     if (ok) {
-      var parsed = Data.parseFetch(root.fetchedText)
+      var parsed = Data.parseFetch(root.dailyFetchedText)
       if (parsed) {
-        if (root.gameMode === "daily") {
-          Data.settle(parsed.solution, parsed.id, "nyt")
-          root.startNewGame()
-        } else {
-          root.solution = parsed.solution
-          root.puzzleId = parsed.id
-          root.printDate = parsed.printDate
-          root.source = "nyt"
-          root.rows = []
-          root.evaluations = []
-          root.statusIndex = 0
-          root.currentGuess = ""
-          root.finished = false
-          root.lost = false
-          root.message = ""
+        Data.settle(parsed.solution, parsed.id, "nyt")
+        root.dailySolution = parsed.solution
+        root.dailyPuzzleId = parsed.id
+        root.dailySource = "nyt"
+        root.dailyDayKey = root.dayKey
+        if (root.gameMode === "daily" || root.gameMode === "stats") {
+          root.applyMode("daily")
         }
+        root.saveState()
         return
       }
     }
-    // API unreachable or unparseable fallback
-    if (root.gameMode === "daily") {
-      Data.settle(Data.fallback(), 0, "offline")
-      root.startNewGame()
-      root.message = "Offline — showing a bundled word"
-    } else {
-      var fb = Data.randomFallback()
-      root.solution = fb.solution
-      root.puzzleId = fb.id
-      root.printDate = fb.printDate
-      root.source = "offline"
-      root.rows = []
-      root.evaluations = []
-      root.statusIndex = 0
-      root.currentGuess = ""
-      root.finished = false
-      root.lost = false
-      root.message = "Offline — showing a bundled word"
+    // Fallback if offline
+    Data.settle(Data.fallback(), 0, "offline")
+    root.dailySolution = Data.fallback()
+    root.dailyPuzzleId = 0
+    root.dailySource = "offline"
+    root.dailyDayKey = root.dayKey
+    if (root.gameMode === "daily" || root.gameMode === "stats") {
+      root.applyMode("daily")
     }
+    root.saveState()
   }
 
-  onFullOpenChanged: if (fullOpen && gameMode === "daily") root.ensureSolution()
+  function onRandomFetchDone(ok) {
+    if (ok) {
+      var parsed = Data.parseFetch(root.randomFetchedText)
+      if (parsed) {
+        root.randomSolution = parsed.solution
+        root.randomPuzzleId = parsed.id
+        root.randomPrintDate = parsed.printDate
+        root.randomSource = "nyt"
+        root.randomRows = []
+        root.randomEvaluations = []
+        root.randomStatusIndex = 0
+        root.randomCurrentGuess = ""
+        root.randomFinished = false
+        root.randomLost = false
+        root.randomMessage = ""
+        if (root.gameMode === "random") {
+          root.applyMode("random")
+        }
+        root.saveState()
+        return
+      }
+    }
+    // Fallback if offline
+    var fb = Data.randomFallback()
+    root.randomSolution = fb.solution
+    root.randomPuzzleId = fb.id
+    root.randomPrintDate = fb.printDate
+    root.randomSource = "offline"
+    root.randomRows = []
+    root.randomEvaluations = []
+    root.randomStatusIndex = 0
+    root.randomCurrentGuess = ""
+    root.randomFinished = false
+    root.randomLost = false
+    root.randomMessage = "Offline — showing a bundled word"
+    if (root.gameMode === "random") {
+      root.applyMode("random")
+    }
+    root.saveState()
+  }
+
+  onFullOpenChanged: if (fullOpen && gameMode === "daily") root.ensureDailySolution()
 
   // Midnight rollover while the window is loaded starts the next day's game
   // without a shell restart.
   SystemClock {
     precision: SystemClock.Minutes
-    onDateChanged: root.ensureSolution()
+    onDateChanged: root.ensureDailySolution()
   }
 
   // ---------------------------------------------------------------- guesses
@@ -473,34 +572,97 @@ Panel {
   }
 
   function loadSavedState(rawText) {
+    root.stateLoaded = true
     try {
       var data = JSON.parse(rawText || "")
-      if (data && data.dayKey === root.dayKey && Array.isArray(data.rows)) {
-        root.rows = data.rows
-        root.evaluations = data.evaluations || []
-        root.statusIndex = Number(data.statusIndex) || data.rows.length
-        root.finished = Boolean(data.finished)
-        root.lost = Boolean(data.lost)
-        if (data.message) root.message = data.message
+      if (!data) return
 
-        if (root.finished && root.history && (!root.history.daily || !root.history.daily[root.dayKey])) {
-          var isWin = !root.lost && root.evaluations.length > 0 && Logic.isWin(root.evaluations[root.evaluations.length - 1])
-          root.recordGameFinished(isWin)
+      var targetDayKey = root.dayKey || Logic.dayKey(new Date())
+
+      // 1. Daily state (supports both new { daily: {...} } format and legacy flat format)
+      var dailyData = data.daily || (data.dayKey ? data : null)
+      if (dailyData && dailyData.dayKey === targetDayKey && Array.isArray(dailyData.rows)) {
+        root.dailyRows = dailyData.rows
+        root.dailyEvaluations = dailyData.evaluations || []
+        root.dailyStatusIndex = Number(dailyData.statusIndex) || dailyData.rows.length
+        root.dailyCurrentGuess = String(dailyData.currentGuess || "")
+        root.dailyFinished = Boolean(dailyData.finished)
+        root.dailyLost = Boolean(dailyData.lost)
+        root.dailyMessage = String(dailyData.message || "")
+        if (dailyData.solution) root.dailySolution = dailyData.solution
+        if (dailyData.puzzleId) root.dailyPuzzleId = Number(dailyData.puzzleId) || 0
+        if (dailyData.source) root.dailySource = dailyData.source
+        root.dailyDayKey = targetDayKey
+      }
+
+      // 2. Random state
+      var randomData = data.random
+      if (randomData && randomData.solution) {
+        root.randomSolution = randomData.solution
+        root.randomPuzzleId = Number(randomData.puzzleId) || 0
+        root.randomPrintDate = String(randomData.printDate || "")
+        root.randomSource = String(randomData.source || "")
+        root.randomRows = Array.isArray(randomData.rows) ? randomData.rows : []
+        root.randomEvaluations = Array.isArray(randomData.evaluations) ? randomData.evaluations : []
+        root.randomStatusIndex = Number(randomData.statusIndex) || root.randomRows.length
+        root.randomCurrentGuess = String(randomData.currentGuess || "")
+        root.randomFinished = Boolean(randomData.finished)
+        root.randomLost = Boolean(randomData.lost)
+        root.randomMessage = String(randomData.message || "")
+      }
+
+      // 3. Active Mode
+      if (data.activeMode === "random" || data.activeMode === "daily" || data.activeMode === "stats") {
+        root.gameMode = data.activeMode
+      }
+
+      // Apply to active properties
+      if (root.gameMode === "random") {
+        if (root.randomSolution !== "") {
+          root.applyMode("random")
+        } else {
+          root.fetchRandomGame()
         }
+      } else {
+        root.applyMode("daily")
+      }
+
+      if (root.historyLoaded) {
+        root.ensureDailyRecorded()
       }
     } catch (e) {}
   }
 
   function saveState() {
-    if (root.gameMode !== "daily" || !root.dayKey) return
+    root.stashCurrentMode()
     var data = {
-      dayKey: root.dayKey,
-      rows: root.rows,
-      evaluations: root.evaluations,
-      statusIndex: root.statusIndex,
-      finished: root.finished,
-      lost: root.lost,
-      message: root.message
+      activeMode: root.gameMode,
+      daily: {
+        dayKey: root.dayKey || Logic.dayKey(new Date()),
+        solution: root.dailySolution,
+        puzzleId: root.dailyPuzzleId,
+        source: root.dailySource,
+        rows: root.dailyRows,
+        evaluations: root.dailyEvaluations,
+        statusIndex: root.dailyStatusIndex,
+        currentGuess: root.dailyCurrentGuess,
+        finished: root.dailyFinished,
+        lost: root.dailyLost,
+        message: root.dailyMessage
+      },
+      random: (root.randomSolution !== "") ? {
+        solution: root.randomSolution,
+        puzzleId: root.randomPuzzleId,
+        printDate: root.randomPrintDate,
+        source: root.randomSource,
+        rows: root.randomRows,
+        evaluations: root.randomEvaluations,
+        statusIndex: root.randomStatusIndex,
+        currentGuess: root.randomCurrentGuess,
+        finished: root.randomFinished,
+        lost: root.randomLost,
+        message: root.randomMessage
+      } : null
     }
     stateFile.setText(JSON.stringify(data, null, 2) + "\n")
   }
@@ -519,7 +681,9 @@ Panel {
 
   function openFullWindow() {
     root.fullOpen = true
-    root.ensureSolution()
+    if (root.gameMode === "daily") {
+      root.ensureDailySolution()
+    }
   }
 
   function closeFullWindow() {
@@ -683,7 +847,7 @@ Panel {
     function show() { root.open() }
     function hide() { root.close() }
     function toggle() { root.toggle() }
-    function refresh() { root.ensureSolution() }
+    function refresh() { root.ensureDailySolution() }
   }
 
   // ------------------------------------------------------------- data fetch
@@ -694,19 +858,32 @@ Panel {
     command: ["wl-copy", ""]
   }
 
+  property string dailyFetchedText: ""
   Process {
-    id: fetchProc
+    id: dailyFetchProc
     running: false
-    command: ["curl", "-fsS", "--max-time", "12", ""]
+    command: ["curl", "-fsS", "--proto", "=https", "--max-time", "12", ""]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.fetchedText = String(text).trim()
+      onStreamFinished: root.dailyFetchedText = String(text).trim()
     }
-    onExited: function(exitCode) { root.onFetchDone(exitCode === 0) }
+    onExited: function(exitCode) { root.onDailyFetchDone(exitCode === 0) }
+  }
+
+  property string randomFetchedText: ""
+  Process {
+    id: randomFetchProc
+    running: false
+    command: ["curl", "-fsS", "--proto", "=https", "--max-time", "12", ""]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.randomFetchedText = String(text).trim()
+    }
+    onExited: function(exitCode) { root.onRandomFetchDone(exitCode === 0) }
   }
 
   Component.onCompleted: {
     Data.init(AnswerMod.ANSWERS, GuessMod.GUESSES)
-    root.ensureSolution()
+    root.ensureDailySolution()
   }
 }

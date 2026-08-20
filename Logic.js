@@ -129,12 +129,14 @@ function computeStreaks(dailyMap, todayStr) {
   var currentStreak = 0
   var refDate = todayStr ? parseDateStr(todayStr) : new Date()
   var refKey = dayKey(refDate)
-  var yesterday = new Date(refDate.getTime() - 86400000)
+  var yesterday = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate() - 1)
   var yesterdayKey = dayKey(yesterday)
 
   var startKey = ""
-  if (dailyMap[refKey] && dailyMap[refKey].win) {
-    startKey = refKey
+  if (dailyMap[refKey]) {
+    if (dailyMap[refKey].win) {
+      startKey = refKey
+    }
   } else if (dailyMap[yesterdayKey] && dailyMap[yesterdayKey].win) {
     startKey = yesterdayKey
   }
@@ -145,7 +147,7 @@ function computeStreaks(dailyMap, todayStr) {
       var ck = dayKey(checkDate)
       if (dailyMap[ck] && dailyMap[ck].win) {
         currentStreak++
-        checkDate = new Date(checkDate.getTime() - 86400000)
+        checkDate = new Date(checkDate.getFullYear(), checkDate.getMonth(), checkDate.getDate() - 1)
       } else {
         break
       }
@@ -237,9 +239,15 @@ function computeSummary(history, todayStr) {
 }
 
 function recordGame(history, gameData) {
-  history = history || {}
-  if (!history.daily) history.daily = {}
-  if (!Array.isArray(history.random)) history.random = []
+  var base = history || {}
+  var daily = {}
+  if (base.daily) {
+    var dailyKeys = Object.keys(base.daily)
+    for (var k = 0; k < dailyKeys.length; k++) {
+      daily[dailyKeys[k]] = base.daily[dailyKeys[k]]
+    }
+  }
+  var random = Array.isArray(base.random) ? base.random.slice() : []
 
   var dateKey = gameData.date || dayKey(new Date())
   var entry = {
@@ -248,21 +256,25 @@ function recordGame(history, gameData) {
     id: Number(gameData.id) || 0,
     solution: String(gameData.solution || "").toUpperCase(),
     printDate: String(gameData.printDate || ""),
-    guesses: Array.isArray(gameData.guesses) ? gameData.guesses : [],
-    evaluations: Array.isArray(gameData.evaluations) ? gameData.evaluations : [],
+    guesses: Array.isArray(gameData.guesses) ? gameData.guesses.slice() : [],
+    evaluations: Array.isArray(gameData.evaluations) ? gameData.evaluations.slice() : [],
     guessesCount: Number(gameData.guessesCount) || (gameData.guesses ? gameData.guesses.length : 0),
     win: Boolean(gameData.win),
     timestamp: Number(gameData.timestamp) || Date.now()
   }
 
   if (entry.mode === "daily") {
-    history.daily[dateKey] = entry
+    daily[dateKey] = entry
   } else {
-    history.random.push(entry)
+    random.push(entry)
   }
 
-  history.summary = computeSummary(history, dateKey)
-  return history
+  var newHistory = {
+    daily: daily,
+    random: random
+  }
+  newHistory.summary = computeSummary(newHistory, dateKey)
+  return newHistory
 }
 
 function generateHeatmap(history, numWeeks, refDate) {
@@ -287,13 +299,13 @@ function generateHeatmap(history, numWeeks, refDate) {
   // Align end to Sunday of the current week (ISO: Mon=0, Sun=6)
   var endDayOfWeek = (end.getDay() + 6) % 7 // 0 = Mon ... 6 = Sun
   var daysToSunday = 6 - endDayOfWeek
-  var gridEnd = new Date(end.getTime() + daysToSunday * 86400000)
+  var gridEnd = new Date(end.getFullYear(), end.getMonth(), end.getDate() + daysToSunday)
 
   var totalDays = (numWeeks || 20) * 7
-  var gridStart = new Date(gridEnd.getTime() - (totalDays - 1) * 86400000)
+  var gridStart = new Date(gridEnd.getFullYear(), gridEnd.getMonth(), gridEnd.getDate() - (totalDays - 1))
 
   var cells = []
-  var cur = new Date(gridStart)
+  var cur = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate())
 
   while (cur <= gridEnd) {
     var k = dayKey(cur)
@@ -357,7 +369,7 @@ function generateHeatmap(history, numWeeks, refDate) {
       totalGames: totalCount
     })
 
-    cur = new Date(cur.getTime() + 86400000)
+    cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1)
   }
 
   return cells

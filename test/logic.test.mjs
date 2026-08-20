@@ -110,6 +110,7 @@ check("current streak drops to 0 if missed", sMissedTwoDays.currentStreak, 0)
 
 console.log("== recordGame & computeSummary ==")
 let history = {}
+const h1 = history
 history = Logic.recordGame(history, {
   date: "2026-08-18",
   mode: "daily",
@@ -120,6 +121,8 @@ history = Logic.recordGame(history, {
   guessesCount: 2,
   win: true
 })
+check("recordGame returns a new object reference", history !== h1, true)
+
 history = Logic.recordGame(history, {
   date: "2026-08-19",
   mode: "daily",
@@ -158,19 +161,45 @@ check("distributionTotal 4 guesses (daily)", history.summary.distributionTotal["
 check("avgGuessesTotal", history.summary.avgGuessesTotal, "2.3")
 check("currentDailyStreak", history.summary.currentDailyStreak, 2)
 
+console.log("== recordGame loss ==")
+let lossHistory = Logic.recordGame(history, {
+  date: "2026-08-20",
+  mode: "daily",
+  id: 1767,
+  solution: "FOLLY",
+  guesses: ["CRANE", "TOILS", "DOLLY", "POLLY", "MOLLY", "JOLLY"],
+  evaluations: [
+    ["absent","absent","absent","absent","absent"],
+    ["absent","correct","absent","correct","absent"],
+    ["absent","correct","correct","correct","correct"],
+    ["absent","correct","correct","correct","correct"],
+    ["absent","correct","correct","correct","correct"],
+    ["absent","correct","correct","correct","correct"]
+  ],
+  guessesCount: 6,
+  win: false
+})
+check("loss increments playedDaily", lossHistory.summary.playedDaily, 3)
+check("loss does not increment wonDaily", lossHistory.summary.wonDaily, 2)
+check("loss records in fail distribution", lossHistory.summary.distributionDaily["fail"], 1)
+check("loss resets current daily streak", lossHistory.summary.currentDailyStreak, 0)
+check("loss preserves max daily streak", lossHistory.summary.maxDailyStreak, 2)
+
 console.log("== generateHeatmap ==")
-const grid = Logic.generateHeatmap(history, 4, new Date(2026, 7, 19))
+const grid = Logic.generateHeatmap(lossHistory, 4, new Date(2026, 7, 20))
 check("grid has 28 days for 4 weeks", grid.length, 28)
-const todayCell = grid.find(c => c.date === "2026-08-19")
+const todayCell = grid.find(c => c.date === "2026-08-20")
 check("today cell is found", !!todayCell, true)
 check("today cell has daily game", todayCell.hasDaily, true)
-check("today cell status is good (4 guesses)", todayCell.status, "good")
-check("today cell total games is 2 (1 daily + 1 random)", todayCell.totalGames, 2)
+check("today cell status is fail for loss", todayCell.status, "fail")
 
 console.log("== formatShareText ==")
 const share = Logic.formatShareText(history.daily["2026-08-19"])
 check("share text contains header", share.includes("Wordle #1766 4/6"), true)
 check("share text contains 4 rows of emojis", share.split("\n").filter(l => l.includes("🟩") || l.includes("⬛") || l.includes("🟨")).length, 4)
+
+const lossShare = Logic.formatShareText(lossHistory.daily["2026-08-20"])
+check("loss share text shows X/6", lossShare.includes("Wordle #1767 X/6"), true)
 
 console.log("\n" + passed + " passed, " + failed + " failed")
 process.exit(failed === 0 ? 0 : 1)

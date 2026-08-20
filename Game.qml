@@ -61,188 +61,180 @@ Item {
     spacing: Style.space(8)
 
     // ---- header ----------------------------------------------------------
-    Item {
+    RowLayout {
       width: parent.width
       height: Style.space(32)
-      implicitHeight: Style.space(32)
+      spacing: Style.space(6)
 
-      Row {
-        anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(10)
+      Text {
+        text: "WORDLE"
+        color: game.host.foreground
+        font.family: game.host.fontFamily
+        font.pixelSize: Style.font.title
+        font.bold: true
+        font.letterSpacing: 2.0
+        Layout.alignment: Qt.AlignVCenter
+      }
 
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          text: "WORDLE"
-          color: game.host.foreground
-          font.family: game.host.fontFamily
-          font.pixelSize: Style.font.title
-          font.bold: true
-          font.letterSpacing: 2.0
-        }
+      // Mode Segmented Switcher: [ Daily ] [ Random ] [ Stats ]
+      Rectangle {
+        Layout.alignment: Qt.AlignVCenter
+        height: Style.space(26)
+        width: modeRow.implicitWidth + Style.space(4)
+        radius: Style.space(13)
+        color: Util.alpha(game.host.foreground, 0.08)
+        border.width: 1
+        border.color: Util.alpha(game.host.foreground, 0.12)
 
-        // Mode Segmented Switcher: [ Daily ] [ Random ] [ Stats ]
-        Rectangle {
-          anchors.verticalCenter: parent.verticalCenter
-          height: Style.space(26)
-          width: modeRow.implicitWidth + Style.space(4)
-          radius: Style.space(13)
-          color: Util.alpha(game.host.foreground, 0.08)
-          border.width: 1
-          border.color: Util.alpha(game.host.foreground, 0.12)
+        Row {
+          id: modeRow
+          anchors.centerIn: parent
+          spacing: Style.space(2)
 
-          Row {
-            id: modeRow
-            anchors.centerIn: parent
-            spacing: Style.space(2)
+          // Daily tab
+          Rectangle {
+            width: dailyText.implicitWidth + Style.space(12)
+            height: Style.space(22)
+            radius: Style.space(11)
+            color: game.host.gameMode === "daily" ? Util.alpha(game.host.foreground, 0.18) : "transparent"
 
-            // Daily tab
-            Rectangle {
-              width: dailyText.implicitWidth + Style.space(14)
-              height: Style.space(22)
-              radius: Style.space(11)
-              color: game.host.gameMode === "daily" ? Util.alpha(game.host.foreground, 0.18) : "transparent"
-
-              Text {
-                id: dailyText
-                anchors.centerIn: parent
-                text: "Daily"
-                color: game.host.gameMode === "daily" ? game.host.foreground : game.host.dim
-                font.family: game.host.fontFamily
-                font.pixelSize: Style.font.caption
-                font.bold: game.host.gameMode === "daily"
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: game.host.setMode("daily")
-              }
+            Text {
+              id: dailyText
+              anchors.centerIn: parent
+              text: "Daily"
+              color: game.host.gameMode === "daily" ? game.host.foreground : game.host.dim
+              font.family: game.host.fontFamily
+              font.pixelSize: Style.font.caption
+              font.bold: game.host.gameMode === "daily"
             }
 
-            // Random tab
-            Rectangle {
-              width: randomText.implicitWidth + Style.space(14)
-              height: Style.space(22)
-              radius: Style.space(11)
-              color: game.host.gameMode === "random" ? Util.alpha(game.host.foreground, 0.18) : "transparent"
+            MouseArea {
+              anchors.fill: parent
+              cursorShape: Qt.PointingHandCursor
+              onClicked: game.host.setMode("daily")
+            }
+          }
 
-              Text {
-                id: randomText
-                anchors.centerIn: parent
-                text: "Random"
-                color: game.host.gameMode === "random" ? game.host.foreground : game.host.dim
-                font.family: game.host.fontFamily
-                font.pixelSize: Style.font.caption
-                font.bold: game.host.gameMode === "random"
-              }
+          // Random tab
+          Rectangle {
+            width: randomText.implicitWidth + Style.space(12)
+            height: Style.space(22)
+            radius: Style.space(11)
+            color: game.host.gameMode === "random" ? Util.alpha(game.host.foreground, 0.18) : "transparent"
 
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: game.host.setMode("random")
-              }
+            Text {
+              id: randomText
+              anchors.centerIn: parent
+              text: "Random"
+              color: game.host.gameMode === "random" ? game.host.foreground : game.host.dim
+              font.family: game.host.fontFamily
+              font.pixelSize: Style.font.caption
+              font.bold: game.host.gameMode === "random"
             }
 
-            // Stats tab
-            Rectangle {
-              width: statsTabBtnText.implicitWidth + Style.space(14)
-              height: Style.space(22)
-              radius: Style.space(11)
-              color: game.host.gameMode === "stats" ? Util.alpha(game.host.foreground, 0.18) : "transparent"
+            MouseArea {
+              anchors.fill: parent
+              cursorShape: Qt.PointingHandCursor
+              onClicked: game.host.setMode("random")
+            }
+          }
 
-              Text {
-                id: statsTabBtnText
-                anchors.centerIn: parent
-                text: "Stats"
-                color: game.host.gameMode === "stats" ? game.host.foreground : game.host.dim
-                font.family: game.host.fontFamily
-                font.pixelSize: Style.font.caption
-                font.bold: game.host.gameMode === "stats"
-              }
+          // Stats tab
+          Rectangle {
+            width: statsTabBtnText.implicitWidth + Style.space(12)
+            height: Style.space(22)
+            radius: Style.space(11)
+            color: game.host.gameMode === "stats" ? Util.alpha(game.host.foreground, 0.18) : "transparent"
 
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: game.host.setMode("stats")
-              }
+            Text {
+              id: statsTabBtnText
+              anchors.centerIn: parent
+              text: "Stats"
+              color: game.host.gameMode === "stats" ? game.host.foreground : game.host.dim
+              font.family: game.host.fontFamily
+              font.pixelSize: Style.font.caption
+              font.bold: game.host.gameMode === "stats"
+            }
+
+            MouseArea {
+              anchors.fill: parent
+              cursorShape: Qt.PointingHandCursor
+              onClicked: game.host.setMode("stats")
             }
           }
         }
       }
 
-      Row {
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(6)
+      Item {
+        Layout.fillWidth: true
+      }
 
-        // Reload / New Game button (Random mode only)
-        Rectangle {
-          id: reloadBtn
-          anchors.verticalCenter: parent.verticalCenter
-          width: Style.space(24)
-          height: Style.space(24)
-          radius: Style.space(12)
-          color: reloadBtnArea.containsMouse ? Util.alpha(game.host.foreground, 0.15) : "transparent"
-          visible: game.host.gameMode === "random"
-
-          Text {
-            anchors.centerIn: parent
-            text: "󰑐"
-            color: reloadBtnArea.containsMouse ? game.host.foreground : game.host.dim
-            font.family: game.host.fontFamily
-            font.pixelSize: Style.font.body
-
-            RotationAnimator on rotation {
-              running: game.host.loading && game.host.gameMode === "random"
-              from: 0; to: 360
-              duration: 800
-              loops: Animation.Infinite
-            }
-          }
-
-          MouseArea {
-            id: reloadBtnArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: game.host.restartGame()
-          }
-        }
+      // Reload / New Game button (Random mode only)
+      Rectangle {
+        id: reloadBtn
+        Layout.alignment: Qt.AlignVCenter
+        width: Style.space(24)
+        height: Style.space(24)
+        radius: Style.space(12)
+        color: reloadBtnArea.containsMouse ? Util.alpha(game.host.foreground, 0.15) : "transparent"
+        visible: game.host.gameMode === "random"
 
         Text {
-          anchors.verticalCenter: parent.verticalCenter
-          text: game.host.idLine
-          color: game.host.dim
+          anchors.centerIn: parent
+          text: "󰑐"
+          color: reloadBtnArea.containsMouse ? game.host.foreground : game.host.dim
           font.family: game.host.fontFamily
-          font.pixelSize: Style.font.caption
-          font.bold: true
-          font.letterSpacing: 0.8
-          visible: game.host.gameMode !== "stats"
+          font.pixelSize: Style.font.body
+
+          RotationAnimator on rotation {
+            running: game.host.loading && game.host.gameMode === "random"
+            from: 0; to: 360
+            duration: 800
+            loops: Animation.Infinite
+          }
         }
 
-        Rectangle {
-          anchors.verticalCenter: parent.verticalCenter
-          width: Style.space(24)
-          height: Style.space(24)
-          radius: Style.space(12)
-          color: closeBtnArea.containsMouse ? Util.alpha(game.host.foreground, 0.15) : "transparent"
+        MouseArea {
+          id: reloadBtnArea
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: game.host.restartGame()
+        }
+      }
 
-          Text {
-            anchors.centerIn: parent
-            text: "✕"
-            color: closeBtnArea.containsMouse ? game.host.foreground : game.host.dim
-            font.family: game.host.fontFamily
-            font.pixelSize: Style.font.caption
-          }
+      Text {
+        Layout.alignment: Qt.AlignVCenter
+        text: game.host.idLine
+        color: game.host.dim
+        font.family: game.host.fontFamily
+        font.pixelSize: Style.font.caption
+        font.bold: true
+        font.letterSpacing: 0.8
+        visible: game.host.gameMode !== "stats"
+      }
 
-          MouseArea {
-            id: closeBtnArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: game.host.requestClose()
-          }
+      Rectangle {
+        Layout.alignment: Qt.AlignVCenter
+        width: Style.space(24)
+        height: Style.space(24)
+        radius: Style.space(12)
+        color: closeBtnArea.containsMouse ? Util.alpha(game.host.foreground, 0.15) : "transparent"
+
+        Text {
+          anchors.centerIn: parent
+          text: "✕"
+          color: closeBtnArea.containsMouse ? game.host.foreground : game.host.dim
+          font.family: game.host.fontFamily
+          font.pixelSize: Style.font.caption
+        }
+
+        MouseArea {
+          id: closeBtnArea
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: game.host.requestClose()
         }
       }
     }
