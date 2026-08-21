@@ -55,9 +55,12 @@ function parseFetch(text) {
   }
 }
 
-function settle(solution, id) {
+// Stamp the shared cache with an explicit dayKey (the puzzle's own
+// print_date) rather than wall-clock time, so a fetch response that lands
+// just after midnight still records itself as the previous day's puzzle.
+function settle(solution, id, dayKey) {
   shared = {
-    dayKey: dayKeyOf(new Date()),
+    dayKey: String(dayKey || "") || dayKeyOf(new Date()),
     solution: String(solution || "").toUpperCase(),
     id: Number(id) || 0
   }

@@ -118,6 +118,14 @@ Panel {
   property bool dailyLost: false
   property string dailyMessage: ""
 
+  // Post-midnight grace: an unfinished daily game is kept for a few minutes
+  // past rollover while the new puzzle is offered via a banner instead of
+  // wiping the board. Stateless deadline (midnight + rolloverGraceMs), so a
+  // restart after the window hard-refreshes like any other stale day.
+  readonly property int rolloverGraceMs: 10 * 60 * 1000
+  property bool pendingRollover: false
+  property string rolloverNotice: ""
+
   // Memory stash for Random mode
   property string randomSolution: ""
   property int randomPuzzleId: 0
@@ -359,23 +367,80 @@ Panel {
     }
   }
 
+  function dailyGraceActive(todayKey) {
+    return Date.now() < Logic.parseDateStr(todayKey).getTime() + root.rolloverGraceMs
+  }
+
+  // An unfinished game with at least one submitted guess is worth keeping
+  // across rollover; a fresh or finished board can be replaced silently.
+  function dailyDeferrable(todayKey) {
+    if (root.dailyFinished) return false
+    if (!root.dailyEvaluations || root.dailyEvaluations.length === 0) return false
+    return root.dailyGraceActive(todayKey)
+  }
+
+  function markRolloverPending() {
+    if (root.pendingRollover) return
+    root.pendingRollover = true
+    root.rolloverNotice = "New puzzle available — tap to start"
+    var remain = Logic.parseDateStr(Logic.dayKey(new Date())).getTime() + root.rolloverGraceMs - Date.now()
+    rolloverTimer.interval = Math.max(1000, remain)
+    rolloverTimer.restart()
+  }
+
+  function clearRolloverPending() {
+    if (!root.pendingRollover && root.rolloverNotice === "") return
+    root.pendingRollover = false
+    root.rolloverNotice = ""
+    rolloverTimer.stop()
+  }
+
+  // Banner tap / grace expiry: drop the old board and load today's puzzle.
+  function acceptDailyRollover() {
+    root.clearRolloverPending()
+    root.resetDailyProgress()
+    root.dailySolution = ""
+    root.dailyPuzzleId = 0
+    root.dailyPrintDate = ""
+    root.dailyDayKey = ""
+    root.ensureDailySolution()
+    if (root.gameMode === "daily") root.applyMode("daily")
+    root.saveState()
+  }
+
   function ensureDailySolution() {
     var key = Logic.dayKey(new Date())
-    root.dayKey = key
     if (Data.isSettled() && Data.dayKey() === key) {
-      if (Logic.isStaleDaily(root.dailyDayKey, root.dailySolution, key)) {
-        root.resetDailyProgress()
-        root.dailySolution = Data.solution()
-        root.dailyPuzzleId = Data.id()
-        root.dailyDayKey = key
-        if (root.gameMode === "daily" || root.gameMode === "stats") {
-          root.applyMode("daily")
-        }
+      if (!Logic.isStaleDaily(root.dailyDayKey, root.dailySolution, key)) {
+        root.clearRolloverPending()
+        root.dayKey = key
+        return
+      }
+      // The board holds another day's puzzle. Inside the grace window an
+      // unfinished game is kept as-is; root.dayKey deliberately stays on the
+      // old day so saves and stats keep recording under the right date.
+      if (root.dailyDeferrable(key)) {
+        root.dayKey = root.dailyDayKey
+        root.markRolloverPending()
+        return
+      }
+      root.clearRolloverPending()
+      root.resetDailyProgress()
+      root.dailySolution = Data.solution()
+      root.dailyPuzzleId = Data.id()
+      root.dailyDayKey = key
+      root.dayKey = key
+      if (root.gameMode === "daily" || root.gameMode === "stats") {
+        root.applyMode("daily")
       }
       return
     }
+    // root.dayKey deliberately stays on the board's day while the fetch is
+    // in flight: if it fails (offline across midnight) the user keeps playing
+    // the old puzzle, and saves/stats must keep using its real date.
     if (dailyFetchProc.running) return
     root.netNotice = ""
+    root.dailyRequestedKey = key
     dailyFetchProc.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "12", Data.apiUrl(key)]
     dailyFetchProc.running = true
   }
@@ -384,12 +449,26 @@ Panel {
     if (ok) {
       var parsed = Data.parseFetch(root.dailyFetchedText)
       if (parsed) {
+        var newKey = parsed.printDate || root.dailyRequestedKey
         // Decide staleness before the stash is overwritten with the new day.
-        var stale = Logic.isStaleDaily(root.dailyDayKey, root.dailySolution, root.dayKey)
-        Data.settle(parsed.solution, parsed.id)
+        // Solution identity is checked too: day-key labels alone can be
+        // mislabeled when a fetch spans midnight or fails offline mid-game.
+        var stale = Logic.isStaleDaily(root.dailyDayKey, root.dailySolution, newKey)
+          || String(root.dailySolution || "") !== parsed.solution
+        Data.settle(parsed.solution, parsed.id, newKey)
+        if (stale && root.dailyDeferrable(newKey)) {
+          // Keep the in-progress older puzzle; stay on its day so stats and
+          // saves keep recording under the right date.
+          root.dayKey = root.dailyDayKey
+          root.markRolloverPending()
+          root.saveState()
+          return
+        }
+        root.clearRolloverPending()
         root.dailySolution = parsed.solution
         root.dailyPuzzleId = parsed.id
-        root.dailyDayKey = root.dayKey
+        root.dailyDayKey = newKey
+        root.dayKey = newKey
         if (stale) root.resetDailyProgress()
         if (root.gameMode === "daily" || root.gameMode === "stats") {
           root.applyMode("daily")
@@ -438,6 +517,14 @@ Panel {
   SystemClock {
     precision: SystemClock.Minutes
     onDateChanged: root.ensureDailySolution()
+  }
+
+  // Grace expiry: the user never tapped the banner, so force the new day.
+  Timer {
+    id: rolloverTimer
+    interval: 600000
+    repeat: false
+    onTriggered: root.acceptDailyRollover()
   }
 
   // ---------------------------------------------------------------- guesses
@@ -566,6 +653,25 @@ Panel {
         if (dailyData.solution) root.dailySolution = dailyData.solution
         if (dailyData.puzzleId) root.dailyPuzzleId = Number(dailyData.puzzleId) || 0
         root.dailyDayKey = targetDayKey
+      } else if (dailyData && Array.isArray(dailyData.rows)
+                 && Logic.isPrevDailyKey(dailyData.dayKey, targetDayKey)
+                 && !dailyData.finished
+                 && Array.isArray(dailyData.evaluations) && dailyData.evaluations.length > 0
+                 && Date.now() < Logic.parseDateStr(targetDayKey).getTime() + root.rolloverGraceMs
+                 && Logic.isStaleDaily(root.dailyDayKey, root.dailySolution, targetDayKey)) {
+        // Restart inside the rollover grace window: yesterday's unfinished
+        // game is restored as-is and the new puzzle is offered via banner.
+        root.dailyRows = dailyData.rows
+        root.dailyEvaluations = dailyData.evaluations
+        root.dailyStatusIndex = Number(dailyData.statusIndex) || dailyData.rows.length
+        root.dailyCurrentGuess = String(dailyData.currentGuess || "")
+        root.dailyFinished = false
+        root.dailyLost = Boolean(dailyData.lost)
+        root.dailyMessage = String(dailyData.message || "")
+        if (dailyData.solution) root.dailySolution = dailyData.solution
+        if (dailyData.puzzleId) root.dailyPuzzleId = Number(dailyData.puzzleId) || 0
+        root.dailyDayKey = String(dailyData.dayKey)
+        root.markRolloverPending()
       }
 
       // 2. Random state
@@ -807,7 +913,7 @@ Panel {
     }
   }
 
-  // ---- IPC: `omarchy-shell shell summon akshad.wordle` ---------------------
+  // ---- IPC: `omarchy-shell shell summon akshad135.wordle` ------------------
 
   IpcHandler {
     target: root.ipcTarget
@@ -829,6 +935,7 @@ Panel {
   }
 
   property string dailyFetchedText: ""
+  property string dailyRequestedKey: ""   // day key the in-flight fetch targets
   Process {
     id: dailyFetchProc
     running: false

@@ -78,6 +78,14 @@ function isStaleDaily(storedDayKey, storedSolution, key) {
   return String(storedDayKey || "") !== String(key || "")
 }
 
+// True when `prevKey` is exactly one calendar day before `key`.
+function isPrevDailyKey(prevKey, key) {
+  var a = parseDateStr(prevKey)
+  var b = parseDateStr(key)
+  if (isNaN(a.getTime()) || isNaN(b.getTime())) return false
+  return Math.round((b - a) / 86400000) === 1
+}
+
 function randomPastDate() {
   var now = new Date()
   var todayDays = daysSinceLaunch(now)
@@ -403,6 +411,7 @@ if (typeof module !== "undefined" && module.exports) {
     isWin: isWin,
     keyboardStates: keyboardStates,
     isStaleDaily: isStaleDaily,
+    isPrevDailyKey: isPrevDailyKey,
     randomPastDate: randomPastDate,
     LAUNCH_LOCAL: LAUNCH_LOCAL,
     parseDateStr: parseDateStr,

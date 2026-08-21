@@ -308,6 +308,33 @@ Item {
       font.bold: game.host.finished
     }
 
+    // ---- rollover banner -------------------------------------------------
+    // Shown when a new daily puzzle is ready but an in-progress game from
+    // just before midnight is still on the board. Tap to switch now; the
+    // board hard-refreshes anyway when the grace window ends.
+    Rectangle {
+      visible: game.host.gameMode === "daily" && game.host.rolloverNotice !== ""
+      width: parent.width
+      height: Style.space(30)
+      radius: Style.space(6)
+      color: game.host.tileCorrect
+
+      Text {
+        anchors.centerIn: parent
+        text: game.host.rolloverNotice
+        color: game.host.textOnCorrect
+        font.family: game.host.fontFamily
+        font.pixelSize: Style.font.caption
+        font.bold: true
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: game.host.acceptDailyRollover()
+      }
+    }
+
     // ---- keyboard --------------------------------------------------------
     Column {
       id: keyboardCol
