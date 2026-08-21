@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "akshad135.wordle",
   "name": "Wordle",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": "Akshad Agrawal",
   "license": "MIT",
   "description": "Daily NYT Wordle and archive practice in the bar: click the green W to play",

@@ -337,6 +337,7 @@ Panel {
     root.randomFinished = false
     root.randomLost = false
     root.randomMessage = ""
+    root.netNotice = ""
 
     if (root.gameMode === "random") {
       root.applyMode("random")
@@ -358,24 +359,6 @@ Panel {
     }
   }
 
-  function startNewDailyGame() {
-    root.dayKey = Logic.dayKey(new Date())
-    root.dailyDayKey = root.dayKey
-    root.dailySolution = Data.solution()
-    root.dailyPuzzleId = Data.id()
-    root.dailyPrintDate = ""
-    root.dailyRows = []
-    root.dailyEvaluations = []
-    root.dailyStatusIndex = 0
-    root.dailyCurrentGuess = ""
-    root.dailyFinished = false
-    root.dailyLost = false
-    root.dailyMessage = ""
-    if (root.gameMode === "daily" || root.gameMode === "stats") {
-      root.applyMode("daily")
-    }
-  }
-
   function ensureDailySolution() {
     var key = Logic.dayKey(new Date())
     root.dayKey = key
@@ -392,6 +375,7 @@ Panel {
       return
     }
     if (dailyFetchProc.running) return
+    root.netNotice = ""
     dailyFetchProc.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "12", Data.apiUrl(key)]
     dailyFetchProc.running = true
   }
