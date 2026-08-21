@@ -13,7 +13,7 @@ A native [Omarchy](https://omarchy.org/) status bar and popup plugin for playing
 - **Dual Input:** Full physical keyboard navigation and on-screen virtual keyboard with tactile interaction.
 - **Animations:** Letter pop-ins, flip reveals, shake feedback on invalid guesses, and hover highlighting.
 - **Persistent State:** Saves in-progress games and full historical records across shell restarts and theme switches.
-- **Offline Support:** Includes a bundled 2,309-word official dictionary for offline gameplay.
+- **Valid Word List:** Every guess is checked against a bundled 2,309-word official dictionary; offline play is not supported and the game says so instead of guessing a word.
 - **IPC Support:** Toggle or summon the game via `omarchy-shell akshad135.wordle toggle`.
 
 ---

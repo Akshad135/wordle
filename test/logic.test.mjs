@@ -11,7 +11,7 @@ const sandbox = {}
 const Logic = new Function(src + `
   return {
     daysSinceLaunch, dayKey, isGuessLength, evaluateGuess, isWin,
-    keyboardStates, fallbackSolution, computeStreaks, computeSummary,
+    keyboardStates, isStaleDaily, computeStreaks, computeSummary,
     recordGame, generateHeatmap, formatShareText
   }
 `).call(sandbox)
@@ -80,11 +80,18 @@ check("correct wins over present for same letter, all letters tracked",
   { T: "absent", A: "correct", R: "correct", E: "absent", S: "absent",
     C: "correct", I: "correct", G: "correct" })
 
-console.log("== fallbackSolution ==")
-const answers = ["cigar", "rebut", "sissy"]
-check("modulo wrap", Logic.fallbackSolution(answers, 0), "CIGAR")
-check("negative day", Logic.fallbackSolution(answers, -1), "SISSY")
-check("empty list", Logic.fallbackSolution([], 5), "")
+console.log("== isStaleDaily ==")
+// Same day, same word: keep in-progress rows.
+check("same key + solution is not stale",
+  Logic.isStaleDaily("2026-08-21", "STRIP", "2026-08-21"), false)
+// New day: yesterday's progress must be cleared.
+check("different key is stale",
+  Logic.isStaleDaily("2026-08-20", "STRIP", "2026-08-21"), true)
+// Nothing applied yet (fresh start or after a failed fetch).
+check("empty stored solution is stale",
+  Logic.isStaleDaily("", "", "2026-08-21"), true)
+check("null-ish inputs are stale",
+  Logic.isStaleDaily(null, null, "2026-08-21"), true)
 
 console.log("== computeStreaks ==")
 const dailyData = {

@@ -33,7 +33,7 @@ function isWord(word) {
 
 // ---- per-day puzzle state ------------------------------------------------
 
-var shared = { dayKey: "", solution: "", id: 0, source: "" }
+var shared = { dayKey: "", solution: "", id: 0 }
 
 function apiUrl(key) {
   return "https://www.nytimes.com/svc/wordle/v2/" + key + ".json"
@@ -55,32 +55,12 @@ function parseFetch(text) {
   }
 }
 
-function randomFallback() {
-  if (answersList.length === 0) return { solution: "", id: 0, printDate: "" }
-  var idx = Math.floor(Math.random() * answersList.length)
-  var d = new Date(new Date(2021, 5, 19).getTime() + idx * 86400000)
-  return {
-    solution: String(answersList[idx] || "").toUpperCase(),
-    id: idx + 1,
-    printDate: dayKeyOf(d)
-  }
-}
-
-function settle(solution, id, source) {
+function settle(solution, id) {
   shared = {
     dayKey: dayKeyOf(new Date()),
     solution: String(solution || "").toUpperCase(),
-    id: Number(id) || 0,
-    source: String(source || "")
+    id: Number(id) || 0
   }
-}
-
-// Local-midnight days since 2021-06-19 (Wordle #1); duplicates Logic.js's
-// helper so this leaf file stays free of JS-to-JS imports.
-function dayIndex(date) {
-  var d = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  var launch = new Date(2021, 5, 19)
-  return Math.round((d - launch) / 86400000)
 }
 
 function dayKeyOf(date) {
@@ -88,15 +68,7 @@ function dayKeyOf(date) {
   return date.getFullYear() + "-" + p(date.getMonth() + 1) + "-" + p(date.getDate())
 }
 
-// Offline/API-failure fallback: a deterministic bundled word for the day.
-function fallback() {
-  if (answersList.length === 0) return ""
-  var idx = ((dayIndex(new Date()) % answersList.length) + answersList.length) % answersList.length
-  return String(answersList[idx] || "").toUpperCase()
-}
-
 function dayKey() { return shared.dayKey }
 function solution() { return shared.solution }
 function id() { return shared.id }
-function source() { return shared.source }
 function isSettled() { return shared.solution !== "" }

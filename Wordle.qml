@@ -3,8 +3,8 @@
 // A theme-colored "W" in the bar. One interaction: click it and the whole
 // game opens as a floating window at the literal center of the screen
 // (btop-style). The official NYT answer is fetched once per day from
-// https://www.nytimes.com/svc/wordle/v2/<YYYY-MM-DD>.json with a bundled
-// deterministic fallback when the network is down.
+// https://www.nytimes.com/svc/wordle/v2/<YYYY-MM-DD>.json; when the network
+// is down the board stays empty and says so instead of guessing a word.
 //
 // Root is qs.Ui Panel (same shape as the Tailscale widget); the board lives
 // in Game.qml.
@@ -95,7 +95,6 @@ Panel {
   property string solution: ""
   property int puzzleId: 0
   property string printDate: ""
-  property string source: ""             // "nyt" | "offline"
   property string dayKey: ""
   property var rows: []                  // submitted guesses, uppercase
   property var evaluations: []           // parallel arrays of tile states
@@ -104,12 +103,12 @@ Panel {
   property bool finished: false
   property bool lost: false
   property string message: ""            // errors, result announcements
+  property string netNotice: ""          // transient connectivity notice
 
   // Memory stash for Daily mode
   property string dailySolution: ""
   property int dailyPuzzleId: 0
   property string dailyPrintDate: ""
-  property string dailySource: ""
   property string dailyDayKey: ""
   property var dailyRows: []
   property var dailyEvaluations: []
@@ -123,7 +122,6 @@ Panel {
   property string randomSolution: ""
   property int randomPuzzleId: 0
   property string randomPrintDate: ""
-  property string randomSource: ""
   property var randomRows: []
   property var randomEvaluations: []
   property int randomStatusIndex: 0
@@ -133,14 +131,17 @@ Panel {
   property string randomMessage: ""
 
   readonly property bool loading: solution === ""
+  readonly property bool fetchingRandom: randomFetchProc.running
   readonly property string idLine: {
-    if (source === "offline") return "OFFLINE"
     if (puzzleId > 0) return "#" + puzzleId
     return gameMode === "random" ? "RANDOM" : ""
   }
-  readonly property string statusText: loading
-    ? (gameMode === "random" ? "Loading random word…" : "Loading today's word…")
-    : message
+  readonly property string statusText: {
+    if (message !== "") return message
+    if (!loading) return ""
+    return netNotice !== "" ? netNotice
+      : (gameMode === "random" ? "Loading random word…" : "Loading today's word…")
+  }
 
   // --------------------------------------------------------------- lifecycle
 
@@ -236,12 +237,24 @@ Panel {
     }
   }
 
+  // Clears stashed daily progress. Must run whenever a different day's
+  // solution is applied, or yesterday's rows/evaluations/finished flag
+  // leak into the new puzzle (stale board or a locked game).
+  function resetDailyProgress() {
+    root.dailyRows = []
+    root.dailyEvaluations = []
+    root.dailyStatusIndex = 0
+    root.dailyCurrentGuess = ""
+    root.dailyFinished = false
+    root.dailyLost = false
+    root.dailyMessage = ""
+  }
+
   function stashCurrentMode() {
     if (root.gameMode === "daily") {
       root.dailySolution = root.solution
       root.dailyPuzzleId = root.puzzleId
       root.dailyPrintDate = root.printDate
-      root.dailySource = root.source
       root.dailyDayKey = root.dayKey
       root.dailyRows = root.rows
       root.dailyEvaluations = root.evaluations
@@ -254,7 +267,6 @@ Panel {
       root.randomSolution = root.solution
       root.randomPuzzleId = root.puzzleId
       root.randomPrintDate = root.printDate
-      root.randomSource = root.source
       root.randomRows = root.rows
       root.randomEvaluations = root.evaluations
       root.randomStatusIndex = root.statusIndex
@@ -270,7 +282,6 @@ Panel {
       root.solution = root.dailySolution
       root.puzzleId = root.dailyPuzzleId
       root.printDate = root.dailyPrintDate
-      root.source = root.dailySource
       root.rows = root.dailyRows
       root.evaluations = root.dailyEvaluations
       root.statusIndex = root.dailyStatusIndex
@@ -282,7 +293,6 @@ Panel {
       root.solution = root.randomSolution
       root.puzzleId = root.randomPuzzleId
       root.printDate = root.randomPrintDate
-      root.source = root.randomSource
       root.rows = root.randomRows
       root.evaluations = root.randomEvaluations
       root.statusIndex = root.randomStatusIndex
@@ -320,7 +330,6 @@ Panel {
     root.randomSolution = ""
     root.randomPuzzleId = 0
     root.randomPrintDate = ""
-    root.randomSource = ""
     root.randomRows = []
     root.randomEvaluations = []
     root.randomStatusIndex = 0
@@ -355,7 +364,6 @@ Panel {
     root.dailySolution = Data.solution()
     root.dailyPuzzleId = Data.id()
     root.dailyPrintDate = ""
-    root.dailySource = Data.source()
     root.dailyRows = []
     root.dailyEvaluations = []
     root.dailyStatusIndex = 0
@@ -372,10 +380,10 @@ Panel {
     var key = Logic.dayKey(new Date())
     root.dayKey = key
     if (Data.isSettled() && Data.dayKey() === key) {
-      if (root.dailySolution === "" || root.dailyDayKey !== key) {
+      if (Logic.isStaleDaily(root.dailyDayKey, root.dailySolution, key)) {
+        root.resetDailyProgress()
         root.dailySolution = Data.solution()
         root.dailyPuzzleId = Data.id()
-        root.dailySource = Data.source()
         root.dailyDayKey = key
         if (root.gameMode === "daily" || root.gameMode === "stats") {
           root.applyMode("daily")
@@ -392,11 +400,13 @@ Panel {
     if (ok) {
       var parsed = Data.parseFetch(root.dailyFetchedText)
       if (parsed) {
-        Data.settle(parsed.solution, parsed.id, "nyt")
+        // Decide staleness before the stash is overwritten with the new day.
+        var stale = Logic.isStaleDaily(root.dailyDayKey, root.dailySolution, root.dayKey)
+        Data.settle(parsed.solution, parsed.id)
         root.dailySolution = parsed.solution
         root.dailyPuzzleId = parsed.id
-        root.dailySource = "nyt"
         root.dailyDayKey = root.dayKey
+        if (stale) root.resetDailyProgress()
         if (root.gameMode === "daily" || root.gameMode === "stats") {
           root.applyMode("daily")
         }
@@ -404,15 +414,9 @@ Panel {
         return
       }
     }
-    // Fallback if offline
-    Data.settle(Data.fallback(), 0, "offline")
-    root.dailySolution = Data.fallback()
-    root.dailyPuzzleId = 0
-    root.dailySource = "offline"
-    root.dailyDayKey = root.dayKey
-    if (root.gameMode === "daily" || root.gameMode === "stats") {
-      root.applyMode("daily")
-    }
+    // Offline: no bundled fallback. Leave the board empty and say why;
+    // reopening the window or an IPC refresh retries the fetch.
+    root.netNotice = "Offline — connect to load today's Wordle"
     root.saveState()
   }
 
@@ -423,7 +427,6 @@ Panel {
         root.randomSolution = parsed.solution
         root.randomPuzzleId = parsed.id
         root.randomPrintDate = parsed.printDate
-        root.randomSource = "nyt"
         root.randomRows = []
         root.randomEvaluations = []
         root.randomStatusIndex = 0
@@ -438,22 +441,9 @@ Panel {
         return
       }
     }
-    // Fallback if offline
-    var fb = Data.randomFallback()
-    root.randomSolution = fb.solution
-    root.randomPuzzleId = fb.id
-    root.randomPrintDate = fb.printDate
-    root.randomSource = "offline"
-    root.randomRows = []
-    root.randomEvaluations = []
-    root.randomStatusIndex = 0
-    root.randomCurrentGuess = ""
-    root.randomFinished = false
-    root.randomLost = false
-    root.randomMessage = "Offline — showing a bundled word"
-    if (root.gameMode === "random") {
-      root.applyMode("random")
-    }
+    // Offline: no bundled fallback. Leave the slot empty; the reload button
+    // retries.
+    root.netNotice = "Offline — connect to load a word"
     root.saveState()
   }
 
@@ -591,7 +581,6 @@ Panel {
         root.dailyMessage = String(dailyData.message || "")
         if (dailyData.solution) root.dailySolution = dailyData.solution
         if (dailyData.puzzleId) root.dailyPuzzleId = Number(dailyData.puzzleId) || 0
-        if (dailyData.source) root.dailySource = dailyData.source
         root.dailyDayKey = targetDayKey
       }
 
@@ -601,7 +590,6 @@ Panel {
         root.randomSolution = randomData.solution
         root.randomPuzzleId = Number(randomData.puzzleId) || 0
         root.randomPrintDate = String(randomData.printDate || "")
-        root.randomSource = String(randomData.source || "")
         root.randomRows = Array.isArray(randomData.rows) ? randomData.rows : []
         root.randomEvaluations = Array.isArray(randomData.evaluations) ? randomData.evaluations : []
         root.randomStatusIndex = Number(randomData.statusIndex) || root.randomRows.length
@@ -641,7 +629,6 @@ Panel {
         dayKey: root.dayKey || Logic.dayKey(new Date()),
         solution: root.dailySolution,
         puzzleId: root.dailyPuzzleId,
-        source: root.dailySource,
         rows: root.dailyRows,
         evaluations: root.dailyEvaluations,
         statusIndex: root.dailyStatusIndex,
@@ -654,7 +641,6 @@ Panel {
         solution: root.randomSolution,
         puzzleId: root.randomPuzzleId,
         printDate: root.randomPrintDate,
-        source: root.randomSource,
         rows: root.randomRows,
         evaluations: root.randomEvaluations,
         statusIndex: root.randomStatusIndex,

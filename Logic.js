@@ -69,14 +69,13 @@ function keyboardStates(guesses, evaluations) {
   return best
 }
 
-// Offline fallback: a deterministic pick from the bundled answer list that
-// advances one word per day. The bundled list is a snapshot with its own
-// numbering, so this does not claim to match NYT's official puzzle number —
-// it only guarantees a stable, sensible word when the network is down.
-function fallbackSolution(answers, di) {
-  if (!answers || answers.length === 0) return ""
-  var idx = ((di % answers.length) + answers.length) % answers.length
-  return String(answers[idx] || "").toUpperCase()
+// True when stashed daily progress belongs to another day (or nothing has
+// been applied yet) and must be cleared before applying `key`'s solution.
+// This is the guard that keeps yesterday's rows, evaluations, or finished
+// flag from leaking into today's puzzle.
+function isStaleDaily(storedDayKey, storedSolution, key) {
+  if (String(storedSolution || "") === "") return true
+  return String(storedDayKey || "") !== String(key || "")
 }
 
 function randomPastDate() {
@@ -403,7 +402,7 @@ if (typeof module !== "undefined" && module.exports) {
     evaluateGuess: evaluateGuess,
     isWin: isWin,
     keyboardStates: keyboardStates,
-    fallbackSolution: fallbackSolution,
+    isStaleDaily: isStaleDaily,
     randomPastDate: randomPastDate,
     LAUNCH_LOCAL: LAUNCH_LOCAL,
     parseDateStr: parseDateStr,

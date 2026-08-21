@@ -187,7 +187,7 @@ Item {
           font.pixelSize: Style.font.body
 
           RotationAnimator on rotation {
-            running: game.host.loading && game.host.gameMode === "random"
+            running: game.host.fetchingRandom && game.host.gameMode === "random"
             from: 0; to: 360
             duration: 800
             loops: Animation.Infinite
