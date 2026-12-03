@@ -14,6 +14,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Logic.js" as Logic
 import "WordleData.js" as Data
@@ -80,9 +81,15 @@ Panel {
   readonly property color tileAbsentText: Util.alpha(foreground, 0.45)
   readonly property color tileEmptyBorder: Util.alpha(foreground, 0.22)
 
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color dim: Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
+
+  // Bar geometry from the host contract (qs.Ui.PluginBarApi / BarWidget).
+  // The slot stays square so the icon reads the same on left/right bars.
+  readonly property bool vertical: bar ? bar.vertical === true : false
+  readonly property int barSize: bar && bar.barSize > 0 ? bar.barSize : Style.bar.sizeHorizontal
+  property string fixedEdge: "center"
 
   readonly property real tileSize: Style.space(44)
   readonly property real tileGap: Style.space(4)
@@ -788,8 +795,8 @@ Panel {
 
   // ----------------------------------------------------------------- button
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  implicitWidth: root.vertical ? root.barSize : button.implicitWidth
+  implicitHeight: root.vertical ? root.barSize : button.implicitHeight
 
   BarIconButton {
     id: button
@@ -846,7 +853,7 @@ Panel {
     // Dimmed background overlay (scrim)
     Rectangle {
       anchors.fill: parent
-      color: Color.menu.scrim
+      color: Commons.Color.menu.scrim
     }
 
     // Click anywhere off the card closes the window.
@@ -862,9 +869,9 @@ Panel {
       width: fullGame.implicitWidth + Style.spacing.popupPadding * 2
       height: fullGame.implicitHeight + Style.spacing.popupPadding * 2
       radius: Style.cornerRadius
-      color: Color.popups.background
+      color: Commons.Color.popups.background
       border.width: 1
-      border.color: Color.popups.border
+      border.color: Commons.Color.popups.border
 
       // Swallow clicks on the card so they don't reach the dismiss area.
       MouseArea {
